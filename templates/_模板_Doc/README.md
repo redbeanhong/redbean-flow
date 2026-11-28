@@ -20,6 +20,9 @@
 ├── 待派工/
 │   ├── 結束/
 │   └── 廢棄/
+├── 審核/
+│   ├── 結束/
+│   └── 廢棄/
 └── 備註紀錄/
     ├── 結束/
     └── 廢棄/
@@ -38,6 +41,7 @@
      - **來源基準分支 (`Base Branch`)**（未特別指定時為當前討論基地所在分支，如 `master` 或 `rel/2.0/master`）
      - 任務重點摘要與驗收條件（Completion Criteria）
      - 與其他待派工任務的先後相依性（可平行同時開發 / 需等待哪個子單先完成）
+5. **審核 (`審核/`)**：存放最終唯讀三軸總審核（`rb-code-review`）產出的 400 字以內「一頁式極簡審查包」（`審核/YYYY-MM-DD-<摘要>-review.md`）。待人類驗收無誤並執行口令「合併回主分支」（`rb-merge`）完成合併時，自動移至 `審核/結束/`；若任務作廢則移至 `審核/廢棄/`。
 
 ---
 
@@ -107,9 +111,9 @@
    - **3 次 / 2 次熔斷機制**：實作 AI 在單一子單若連續 3 次測試失敗須停手回報；工頭驗收退回重派最多 **2 次**，若達 2 次仍失敗則停止派工，執行 `orca worktree set --worktree current --workspace-status needs-you --unread` 請人類裁決。
 5. **工頭統一執行藍圖同步（`rb-arch-update`）**：
    - 當所有子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭親自檢查並同步更新 `doc/arch/` 藍圖**並 Commit。
-6. **另開獨立審核員 AI 產出 400 字審查包（`rb-code-review`，不自動退回重派）**：
-   - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出 400 字以內的極簡審查包（審核員嚴禁改 code）。
-   - **由人類決定是否重派**：工頭被喚醒並取得審查包後，**不自動退回重派**，直接將審查包貼在對話窗，並將看板更新為 `In review` 通知使用者測試與裁決：
+6. **另開獨立審核員 AI 產出 400 字審查包（`rb-code-review`，存至 `審核/` 且不自動退回重派）**：
+   - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出 400 字以內的極簡審查包（審核員嚴禁改程式碼 Repo）。
+   - **審查包存檔與由人類決定是否重派**：工頭被喚醒並取得審查包後，將審查包存至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員尚未寫入該檔則由工頭寫入），**不自動退回重派**，直接將審查包貼在對話窗，並將看板更新為 `In review` 通知使用者測試與裁決：
      ```bash
      orca worktree set --worktree current --workspace-status in-review --unread
      ```
@@ -129,7 +133,8 @@
    git -C "<BaseWorktreePath>" checkout "<BaseBranch>"
    git -C "<BaseWorktreePath>" merge --no-ff "<TaskBranch>"
    ```
-5. 將看板狀態更新為「Done (completed)」（**絕不自動執行 `git push`**，提示使用者檢查無誤後自行 push）：
+5. **歸檔審查包**：將 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 移至 `審核/結束/`。
+6. 將看板狀態更新為「Done (completed)」（**絕不自動執行 `git push`**，提示使用者檢查無誤後自行 push）：
    ```bash
    orca worktree set --worktree current --workspace-status completed
    ```

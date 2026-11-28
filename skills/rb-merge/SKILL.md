@@ -65,16 +65,19 @@ description: 當使用者在任務 Worktree 驗收測試完成並下達口令「
 
 ---
 
-## Step 4：更新看板為 `completed` 並停下交給人類檢查與 Push（嚴禁自動 `git push`）
+## Step 4：歸檔 `審核/` 審查包、更新看板為 `completed` 並停下交給人類檢查與 Push（嚴禁自動 `git push`）
 
-1. **更新任務 Worktree 看板狀態為已完成（`completed`）**：
+1. **歸檔個人工作區的審查包（`審核/` ➔ `審核/結束/`）**：
+   - 檢查 `<WorkspaceRoot>/<ProjectName>_Doc/審核/` 第一層是否有本次任務對應的審查包檔案（`YYYY-MM-DD-<摘要>-review.md`）。
+   - 若有，將該份審查包移動歸檔至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/結束/`（代表人類已驗收完畢並合併結案）。
+2. **更新任務 Worktree 看板狀態為已完成（`completed`）**：
    ```bash
    orca worktree set --worktree current --workspace-status completed
    ```
-2. **🛑 嚴禁自動執行 `git push` 鐵律**：
+3. **🛑 嚴禁自動執行 `git push` 鐵律**：
    - **絕對禁止 AI 自動執行 `git push` 將 `<BaseBranch>` 推送至遠端伺服器！**
    - 必須保留給使用者在本地主分支（`<BaseWorktreePath>`）做最後的檢視與手動 `git push`。
-3. **向使用者回報並引導下一步口令**：
-   - 在對話中清楚回報：「**已先在任務分支同步最新 `<BaseBranch>` 並確認測試全綠，隨後已透過 `git merge --no-ff <TaskBranch>` 合併回 `<BaseBranch>`，看板狀態已設為 `completed`。請您在主分支做最後檢查並自行執行 `git push`；確認無誤後，請下達口令『收掉工作區』（觸發 `rb-cleanup`）。**」
+4. **向使用者回報並引導下一步口令**：
+   - 在對話中清楚回報：「**已先在任務分支同步最新 `<BaseBranch>` 並確認測試全綠，隨後已透過 `git merge --no-ff <TaskBranch>` 合併回 `<BaseBranch>`，審查包已歸檔至 `審核/結束/`，看板狀態已設為 `completed`。請您在主分支做最後檢查並自行執行 `git push`；確認無誤後，請下達口令『收掉工作區』（觸發 `rb-cleanup`）。**」
 
-- **完成條件（Completion Criterion）**：已執行 `orca worktree set --worktree current --workspace-status completed`，**全程未執行 `git push`**，且已提示使用者自行檢查 push 後再下令「收掉工作區」。
+- **完成條件（Completion Criterion）**：本次任務位於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/` 的審查包已歸檔至 `審核/結束/`，已執行 `orca worktree set --worktree current --workspace-status completed`，**全程未執行 `git push`**，且已提示使用者自行檢查 push 後再下令「收掉工作區」。

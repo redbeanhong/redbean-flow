@@ -126,19 +126,20 @@ orca orchestration worker-start --environment local --worktree current --agent <
 
 ---
 
-### Step B6：貼出 400 字審查包並切換看板為 `in-review` 交人類裁決（不自動退回重派）
+### Step B6：存檔並貼出 400 字審查包，切換看板為 `in-review` 交人類裁決（不自動退回重派）
 
 當工頭被獨立審核員的 `worker_done` 喚醒並取得「一頁式極簡審查包（400 字內）」後：
 
 1. **禁止自動退回重派（Human-in-the-loop Decision）**：
    - **不論審查包內的總評燈號是 🟢 綠燈、🟡 黃燈或 🔴 紅燈，工頭皆不得自動退回重派給實作 AI！**
    - 原因：審核員標示的邊界疑問（例如是否屬於 Scope Creep 或壞味道取捨）常涉及人類主觀設計意圖，若自動重派反而容易把好程式碼改壞或浪費時間。
-2. **完整貼出審查包並切換看板通知人類**：
+2. **落地存檔至個人工作區 `審核/`、完整貼出審查包並切換看板通知人類**：
+   - 確認該份 400 字審查包已寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員僅在 `worker_done` 訊息回傳尚未寫檔，由工頭立刻寫入該路徑）。
    - 將獨立審核員產出的 400 字審查包完整貼在工頭對話窗。
    - 執行以下指令將 Worktree 看板狀態切換為 `in-review` 並標記 `--unread` 通知人類測試與拍板：
      ```bash
      orca worktree set --worktree current --workspace-status in-review --unread
      ```
-   - 提示使用者：「**所有子單實作、藍圖同步與獨立唯讀總審核已完成！上方為獨立審核員的三軸審查包，請您進行測試與最終裁決。若需微調請直接指示；若確認無誤，請下達口令『合併回主分支』（觸發 `rb-merge`）。**」
+   - 提示使用者：「**所有子單實作、藍圖同步與獨立唯讀總審核已完成！審查包已存於 `審核/YYYY-MM-DD-<摘要>-review.md`，上方為獨立審核員的三軸審查包，請您進行測試與最終裁決。若需微調請直接指示；若確認無誤，請下達口令『合併回主分支』（觸發 `rb-merge`）。**」
 
-- **完成條件（Completion Criterion）**：獨立審核員的 400 字三軸審查包已完整貼於工頭對話窗，未觸發任何自動重派，且 Worktree 看板已更新為 `in-review --unread`。
+- **完成條件（Completion Criterion）**：獨立審核員的 400 字三軸審查包已落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並完整貼於工頭對話窗，未觸發任何自動重派，且 Worktree 看板已更新為 `in-review --unread`。

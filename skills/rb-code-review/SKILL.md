@@ -11,10 +11,10 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 
 ## 核心護欄：強制唯讀與「不自動退回重派」鐵律
 
-1. **強制唯讀（Strictly Read-Only）**：
-   - 獨立審核員在整個執行過程中**嚴禁修改、新增或刪除任何專案檔案**，也**嚴禁執行 `git commit`、`git reset` 或任何改變工作區狀態的寫入操作**。
-2. **只產出客觀報告，不自動退回重派（Human Decides）**：
-   - 審核員**只負責產出 400 字以內的「一頁式極簡審查包」**並回傳給工頭（或呈現給使用者）。
+1. **對程式碼專案強制唯讀（Strictly Read-Only on Code Repo）**：
+   - 獨立審核員在整個執行過程中**嚴禁修改、新增或刪除程式碼專案（Git Worktree）內的任何檔案**，也**嚴禁執行 `git commit`、`git reset` 或任何改變程式碼工作區狀態的寫入操作**。
+2. **只產出客觀報告（存至個人工作區 `審核/`），不自動退回重派（Human Decides）**：
+   - 審核員**只負責產出 400 字以內的「一頁式極簡審查包」**，可寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並回傳給工頭（或由工頭收到後寫入該路徑並呈現給使用者）。
    - **嚴禁自行觸發重派或要求實作 AI 立刻重改**。因為邊界認定問題（例如某項改動究竟是 Scope Creep 還是合理的順手防呆、某個壞味道是否值得現在重構）必須由**人類架構師**看了審查包後最終拍板裁決。
 
 ---
@@ -90,7 +90,9 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 ```
 
 ### 回報與收尾動作
+- **審查包落地存檔（個人工作區 `審核/`）**：
+  - 將上述 **400 字以內的一頁式極簡審查包** 寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（不會影響程式碼專案的 `git status`）。
 - 若當前為工頭透過 `orca orchestration worker-start` 啟動的獨立審核員 Worker Session：
-  - 將上述 **400 字以內的一頁式極簡審查包** 輸出並透過 `orca orchestration send --type worker_done --outcome succeeded` 回傳給派工工頭，由工頭貼在對話窗並將看板設為 `in-review --unread` 交由人類裁決（**不自動退回重派**）。
+  - 將審查包寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並同時在 `orca orchestration send --type worker_done --outcome succeeded` 的訊息內回傳給派工工頭，由工頭確認該審查包已存於 `審核/`、貼在對話窗並將看板設為 `in-review --unread` 交由人類裁決（**不自動退回重派**）。
 
-- **完成條件（Completion Criterion）**：已產出 **400 字以內**、包含三軸快篩結果與總評燈號的「一頁式極簡審查包」，確認工作區零檔案被審核員修改（`git status --porcelain` 為空），並已將審查包回傳交由人類最終裁決（未自動觸發重派）。
+- **完成條件（Completion Criterion）**：已產出 **400 字以內**、包含三軸快篩結果與總評燈號的「一頁式極簡審查包」並存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，確認程式碼專案工作區零檔案被審核員修改（`git status --porcelain` 為空），並已將審查包回傳交由人類最終裁決（未自動觸發重派）。

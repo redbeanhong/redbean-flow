@@ -49,11 +49,11 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
 
 1. 檢查 `<WorkspaceRoot>/<ProjectName>_Doc` 是否存在：
    - **若不存在**：將 `<WorkspaceRoot>/_模板_Doc`（或 `<RedbeanFlowRepoPath>/templates/_模板_Doc`）完整複製為 `<WorkspaceRoot>/<ProjectName>_Doc`。
-   - **若已存在**：僅檢查並補齊缺少的中文子資料夾（`草稿/結束`、`草稿/廢棄`、`拷問/結束`、`拷問/廢棄`、`待派工/結束`、`待派工/廢棄`、`備註紀錄/結束`、`備註紀錄/廢棄`），**絕不覆蓋或刪除裡面已有的任何文件**。
+   - **若已存在**：僅檢查並補齊缺少的中文子資料夾（`草稿/結束`、`草稿/廢棄`、`拷問/結束`、`拷問/廢棄`、`待派工/結束`、`待派工/廢棄`、`審核/結束`、`審核/廢棄`、`備註紀錄/結束`、`備註紀錄/廢棄`），**絕不覆蓋或刪除裡面已有的任何文件**。
 2. 更新 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`：
    - 將專案名稱 `<ProjectName>`、版控模式（模式 A 或模式 B）、預設基準分支與四大角色 Agent/Model 配置寫入 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`（若該 `README.md` 已有使用者自訂內容，先展示 Diff 確認後再更新）。
 
-- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/<ProjectName>_Doc` 四大中文分類（含 `結束/` 與 `廢棄/`）與 `README.md` 皆已就緒且記錄了本專案選擇的模式 A/B 與模型配置。
+- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/<ProjectName>_Doc` 五大中文分類（`草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`，皆含 `結束/` 與 `廢棄/`）與 `README.md` 皆已就緒且記錄了本專案選擇的模式 A/B 與模型配置。
 
 ---
 

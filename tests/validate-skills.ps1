@@ -77,11 +77,12 @@ Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
 
-# 草稿 (\u8349\u7A3F), 拷問 (\u62F7\u554F), 待派工 (\u5F85\u6D3E\u5DE5), 備註紀錄 (\u5099\u8A3B\u7D00\u9304)
+# 草稿 (\u8349\u7A3F), 拷問 (\u62F7\u554F), 待派工 (\u5F85\u6D3E\u5DE5), 審核 (\u5BE9\u6838), 備註紀錄 (\u5099\u8A3B\u7D00\u9304)
 $categories = @(
     [regex]::Unescape("\u8349\u7A3F"),
     [regex]::Unescape("\u62F7\u554F"),
     [regex]::Unescape("\u5F85\u6D3E\u5DE5"),
+    [regex]::Unescape("\u5BE9\u6838"),
     [regex]::Unescape("\u5099\u8A3B\u7D00\u9304")
 )
 # 結束 (\u7D50\u675F), 廢棄 (\u5EE2\u68C4)

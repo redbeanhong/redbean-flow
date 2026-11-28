@@ -35,17 +35,18 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 
 1. 確認 `<WorkspaceRoot>` 目錄存在（若不存在則建立）。
 2. 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc` 的結構同步至 `<WorkspaceRoot>/_模板_Doc`：
-   - 確保四大中文分類資料夾與子目錄皆存在：
+   - 確保五大中文分類資料夾與子目錄皆存在：
      - `草稿/結束`、`草稿/廢棄`
      - `拷問/結束`、`拷問/廢棄`
      - `待派工/結束`、`待派工/廢棄`
+     - `審核/結束`、`審核/廢棄`
      - `備註紀錄/結束`、`備註紀錄/廢棄`
    - 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc/README.md` 內的 `<WorkspaceRoot>`、`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>` 替換為 Step 1 確認的實際值：
      - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **尚不存在**：直接寫入。
      - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **已存在**：先比對新舊內容並展示 Diff，詢問使用者要「更新覆寫」或「保留既有檔案」。
 3. 冪等建立非 Git 專案專用的 `<WorkspaceRoot>/_Global_Doc`（若尚不存在，從 `<WorkspaceRoot>/_模板_Doc` 完整複製一份；若已存在，僅補齊缺少的中文子目錄，不覆蓋既有檔案）。
 
-- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc` 皆已存在，底下各自包含 `草稿`、`拷問`、`待派工`、`備註紀錄`（含 `結束/` 與 `廢棄/`）與 `README.md`。
+- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc` 皆已存在，底下各自包含 `草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`（含 `結束/` 與 `廢棄/`）與 `README.md`。
 
 ---
 

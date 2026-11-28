@@ -70,6 +70,7 @@ flowchart TD
 | **需求草稿 (Draft)** | 初步方案、30 秒心智圖、Mermaid 流程圖 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/草稿/` | `YYYY-MM-DD-<摘要>.md` |
 | **拷問紀錄 (Grill)** | 邊界條件、例外處理、批次多輪 QA 問答過程 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/拷問/` | `YYYY-MM-DD-<摘要>.md` |
 | **待派工交接 (Handoff)** | 對應 Spec 路徑、來源基準分支 (Base Branch)、相依性 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` | `YYYY-MM-DD-<摘要>-a.md` |
+| **總審審查包 (Review)** | 獨立審核員 400 字三軸快篩報告（合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
 | **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md` | `SKILL.md` |
 | **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/` 與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
 | **3. 程式碼 (Code)** | **【實際是怎樣】** 唯一事實準則 (Single Source of Truth) | **團隊 Repo** 專案程式碼目錄 | 依專案語言規範 |
