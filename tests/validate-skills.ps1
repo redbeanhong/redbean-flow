@@ -69,7 +69,10 @@ Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.
 Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
 $tplDocName = [regex]::Unescape("_\u6A21\u677F_Doc")
 
-Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md" | Out-Null
+$tplReadmeContent = Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md"
+if ($null -ne $tplReadmeContent) {
+    Assert-True ($tplReadmeContent -match 'rb-implement' -and $tplReadmeContent -match 'rb-merge' -and $tplReadmeContent -match 'rb-cleanup' -and $tplReadmeContent -match '--no-ff' -and $tplReadmeContent -match 'orca worktree rm') "templates/$tplDocName/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+}
 Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
@@ -236,6 +239,59 @@ if ($null -ne $smellsContent) {
         Write-Host "   -> Missing smells: $($missingSmells -join ', ')" -ForegroundColor Yellow
     }
     Assert-True ($smellsContent -match 'The repo overrides' -and $smellsContent -match 'Judgement call') "skills/rb-code-review/smells.md includes both governing principles ('The repo overrides' and 'Judgement call')"
+}
+
+Write-Host "`n=== 6. Validate Fast-Track & Closing Skills (rb-quick, rb-merge, rb-cleanup) and 12-Skill Inventory ===" -ForegroundColor Cyan
+# 草稿/結束 (\u8349\u7A3F/\u7D50\u675F), Review 微調紀錄 (Review \u5FAE\u8ABF\u7D00\u9304)
+$kwDraftDone = [regex]::Unescape("\u8349\u7A3F/\u7D50\u675F")
+$kwReviewLog = [regex]::Unescape("Review \u5FAE\u8ABF\u7D00\u9304")
+$quickContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-quick/SKILL.md"
+if ($null -ne $quickContent) {
+    Assert-True ($quickContent -match [regex]::Escape($kwDraftDone) -and $quickContent -match [regex]::Escape($kwReviewLog) -and $quickContent -match 'Worktree') "skills/rb-quick/SKILL.md covers all 3 entry branches (Draft express archiving to $kwDraftDone, In-Review appending $kwReviewLog, and Master ad-hoc fix)"
+    Assert-True ($quickContent -match 'rb-iron-rules' -and $quickContent -match 'rb-arch-update' -and $quickContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-quick/SKILL.md enforces all 3 Exit Gates (Iron Rules check, Automated tests all green, and rb-arch-update blueprint sync)"
+}
+
+$mergeContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-merge/SKILL.md"
+if ($null -ne $mergeContent) {
+    Assert-True ($mergeContent -match 'git merge' -and $mergeContent -match '<BaseBranch>' -and $mergeContent -match 'git status --porcelain') "skills/rb-merge/SKILL.md covers clean working tree check and merging <BaseBranch> into task worktree first"
+    Assert-True ($mergeContent -match 'resolving-merge-conflicts' -and $mergeContent -match '--abort') "skills/rb-merge/SKILL.md covers Matt Pocock 5-step conflict resolution, forbids git merge --abort, and reruns automated tests"
+    Assert-True ($mergeContent -match '--no-ff' -and $mergeContent -match '<TaskBranch>' -and $mergeContent -match 'completed' -and $mergeContent -match 'git push') "skills/rb-merge/SKILL.md covers git merge --no-ff <TaskBranch> on <BaseBranch>, workspace-status completed, and strictly no auto git push"
+}
+
+$cleanupContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-cleanup/SKILL.md"
+if ($null -ne $cleanupContent) {
+    Assert-True ($cleanupContent -match 'status --porcelain' -and $cleanupContent -match 'branch --merged' -and $cleanupContent -match '<BaseBranch>') "skills/rb-cleanup/SKILL.md enforces hard safety checks (no uncommitted changes and <TaskBranch> merged into <BaseBranch>)"
+    Assert-True ($cleanupContent -match 'Set-Location\s+"<MainRepoPath>"' -and $cleanupContent -match 'orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch') "skills/rb-cleanup/SKILL.md enforces Set-Location `"<MainRepoPath>`" before orca worktree rm --delete-branch"
+}
+
+# Validate all 12 skills exist and are listed in doc/arch/README.md
+$all12Skills = @(
+    "rb-root-init",
+    "rb-project-init",
+    "rb-draft",
+    "rb-grill",
+    "rb-to-spec",
+    "rb-implement",
+    "rb-tdd",
+    "rb-arch-update",
+    "rb-code-review",
+    "rb-quick",
+    "rb-merge",
+    "rb-cleanup"
+)
+$archContent = Test-FileNonEmpty -RelativePath "doc/arch/README.md"
+$missingInArch = @()
+foreach ($sk in $all12Skills) {
+    $skPath = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    if (-not (Test-Path -LiteralPath $skPath -PathType Leaf)) {
+        $missingInArch += "$sk (SKILL.md missing)"
+    } elseif ($null -ne $archContent -and $archContent -notmatch [regex]::Escape($sk)) {
+        $missingInArch += "$sk (missing in doc/arch/README.md)"
+    }
+}
+Assert-True ($missingInArch.Count -eq 0) "All 12 rb-* skills exist and are documented in doc/arch/README.md"
+if ($missingInArch.Count -gt 0) {
+    Write-Host "   -> Missing skills: $($missingInArch -join ', ')" -ForegroundColor Yellow
 }
 
 if ($failed -gt 0) {

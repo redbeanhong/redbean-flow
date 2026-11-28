@@ -148,3 +148,12 @@
    orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch
    ```
    *(此指令會一併移除 Worktree 資料夾、刪除已合併的分支，並自動關閉該工作區所有 Orca Sessions)*
+
+---
+
+### 快速通道口令：「草稿確認，走快速通道 / 快速微調」（`rb-quick`）
+當屬於小微調（入口 A：草稿直通車；入口 B：`in-review` 驗收微調；入口 C：Master / 日常單一小修）時，可跳過 `rb-grill` 與 `rb-to-spec`，直接修改並在完工前強制執行**收尾三守門員（Exit Gates）**：
+1. **守門員 1（鐵則核對）**：確認修改符合 `.opencode/skills/rb-iron-rules/SKILL.md`。
+2. **守門員 2（自動化測試全綠）**：執行專案自動化測試指令，確保 0 失敗全綠通過。
+3. **守門員 3（藍圖同步檢查 `rb-arch-update`）**：檢查是否影響 `doc/arch/` 藍圖，有影響則同步更新，無影響則明確回報「經檢查無需更新 `doc/arch/` 藍圖」。
+*(註：入口 A 完工 Commit 後自動將草稿移入 `草稿/結束/`；入口 B 於原 `specs/YYYY-MM-DD-<摘要>-*.md` 底部追加 `## Review 微調紀錄`)*
