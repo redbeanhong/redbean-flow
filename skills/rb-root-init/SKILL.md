@@ -1,0 +1,91 @@
+---
+name: rb-root-init
+description: 當開發者在新電腦或新工作站首次設定 redbean-flow，或需要重新配置全域個人工作區 (<WorkspaceRoot>)、四大角色預設 AI Agent/模型與跨 Agent 全域技能目錄連結 (Junction/Symlink) 時使用。
+---
+
+# `rb-root-init`：全域工作站初始化技能
+
+本技能引導使用者完成 `redbean-flow` 的全域工作站初始化，包含設定個人工作區根目錄、四大角色預設模型、建立 `_模板_Doc` 與 `_Global_Doc`、掛載跨 Agent 全域技能目錄連結，以及更新全域 `AGENTS.md` / `CLAUDE.md`。所有操作皆為**冪等（Idempotent）**，絕不粗暴覆蓋使用者既有檔案。
+
+---
+
+## Step 1：詢問並確認全域工作站配置
+
+在動手建立任何目錄或連結前，先向使用者詢問並確認以下兩組設定：
+
+1. **個人工作站根目錄與 Worktree 目錄**：
+   - **個人工作站根目錄 (`<WorkspaceRoot>`)**：用來存放各專案的私人思考區（`<WorkspaceRoot>/<ProjectName>_Doc`）與公版範本（`<WorkspaceRoot>/_模板_Doc`）。
+   - **預設 Worktree 目錄 (`<WorktreeRoot>`)**：Orca 建立分支 worktree 的預設根目錄。
+   - **本 `redbean-flow` Repo 路徑 (`<RedbeanFlowRepoPath>`)**：自動偵測當前 `redbean-flow` 所在絕對路徑並請使用者確認。
+2. **四大角色預設 AI Agent 與模型配置**：
+   請使用者確認或自訂以下四個角色在 Orca 中的預設調度參數（`--agent`、`--model`、`--effort`）：
+   - **1. 架構師 (Architect)**：主 Repo / 討論基地負責 `rb-draft`、`rb-grill`、`rb-to-spec`（預設為使用者開啟的對話 Session）。
+   - **2. 派工工頭 (Coordinator / `<CoordinatorAgentArgs>`)**：負責 `rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup`（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon --effort low`）。
+   - **3. 實作工程師 (Worker / `<WorkerAgentArgs>`)**：負責 `rb-tdd` 紅綠燈開發（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/deepseek-v4.1-flash`）。
+   - **4. 獨立審核員 (Reviewer / `<ReviewerAgentArgs>`)**：另開獨立唯讀 Worker Session 執行 `rb-code-review`（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon`）。
+3. **要掛載全域技能連結的目標 Agent 目錄清單**：
+   - 預設勾選：`~/.config/opencode/skills`、`~/.agents/skills`
+   - 可選勾選：`~/.claude/skills`
+
+- **完成條件（Completion Criterion）**：已取得使用者明確確認的 `<WorkspaceRoot>`、四大角色參數配置（`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>`）與要掛載的全域技能目錄清單。
+
+---
+
+## Step 2：冪等建立 `<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc`
+
+1. 確認 `<WorkspaceRoot>` 目錄存在（若不存在則建立）。
+2. 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc` 的結構同步至 `<WorkspaceRoot>/_模板_Doc`：
+   - 確保四大中文分類資料夾與子目錄皆存在：
+     - `草稿/結束`、`草稿/廢棄`
+     - `拷問/結束`、`拷問/廢棄`
+     - `待派工/結束`、`待派工/廢棄`
+     - `備註紀錄/結束`、`備註紀錄/廢棄`
+   - 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc/README.md` 內的 `<WorkspaceRoot>`、`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>` 替換為 Step 1 確認的實際值：
+     - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **尚不存在**：直接寫入。
+     - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **已存在**：先比對新舊內容並展示 Diff，詢問使用者要「更新覆寫」或「保留既有檔案」。
+3. 冪等建立非 Git 專案專用的 `<WorkspaceRoot>/_Global_Doc`（若尚不存在，從 `<WorkspaceRoot>/_模板_Doc` 完整複製一份；若已存在，僅補齊缺少的中文子目錄，不覆蓋既有檔案）。
+
+- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc` 皆已存在，底下各自包含 `草稿`、`拷問`、`待派工`、`備註紀錄`（含 `結束/` 與 `廢棄/`）與 `README.md`。
+
+---
+
+## Step 3：建立跨 Agent 全域技能目錄連結（Directory Junction / Symlink）
+
+為了讓 `<RedbeanFlowRepoPath>/skills` 內的 12 支 `rb-*` 技能在更新時全域即時生效，同時保留各專案 `.opencode/skills/` 的高優先權覆蓋能力，針對 Step 1 勾選的每個全域技能目錄（如 `~/.config/opencode/skills`、`~/.agents/skills`、`~/.claude/skills`）執行冪等連結：
+
+1. **檢查目標目錄狀態**：
+   - **情況 A（目標路徑不存在）**：確保其父目錄存在，直接建立指向 `<RedbeanFlowRepoPath>/skills` 的目錄連結：
+     - **Windows (PowerShell)**：
+       ```powershell
+       New-Item -ItemType Junction -Path "<TargetSkillsDir>" -Target "<RedbeanFlowRepoPath>\skills"
+       ```
+     - **macOS / Linux**：
+       ```bash
+       ln -s "<RedbeanFlowRepoPath>/skills" "<TargetSkillsDir>"
+       ```
+   - **情況 B（目標路徑已是實質資料夾，且裡面已有其他非 `rb-*` 技能）**：
+     - 不要刪除使用者的既有技能資料夾！改為針對 `<RedbeanFlowRepoPath>/skills/rb-*` 逐一在 `<TargetSkillsDir>/rb-*` 建立子目錄 Junction / Symlink：
+       ```powershell
+       Get-ChildItem -Path "<RedbeanFlowRepoPath>\skills" -Directory -Filter "rb-*" | ForEach-Object {
+           $linkPath = Join-Path "<TargetSkillsDir>" $_.Name
+           if (-not (Test-Path -LiteralPath $linkPath)) {
+               New-Item -ItemType Junction -Path $linkPath -Target $_.FullName | Out-Null
+           }
+       }
+       ```
+   - **情況 C（連結已存在且指向正確路徑）**：跳過並標記為已就緒。
+
+- **完成條件（Completion Criterion）**：所有勾選的全域技能目錄皆可透過目錄連結讀取到 `rb-*` 技能目錄，且未誤刪任何既有第三方技能。
+
+---
+
+## Step 4：冪等更新全域 `AGENTS.md` / `CLAUDE.md`
+
+檢查全域設定檔（例如 `~/.config/opencode/AGENTS.md` 與選配的 `~/.claude/CLAUDE.md`）是否已包含「個人工作區與專案規範引導」區塊（引導 AI 透過 `git worktree list` 第一行判斷 `<ProjectName>`、自動從 `<WorkspaceRoot>/_模板_Doc` 初始化 `<WorkspaceRoot>/<ProjectName>_Doc` 並先讀取其 `README.md`）：
+
+1. 若目標檔案**不存在**：建立檔案並寫入標準引導區塊（含 `<WorkspaceRoot>` 實際路徑）。
+2. 若目標檔案**已存在**：
+   - 先讀取現有內容，展示預計新增或更新的 Diff 區塊。
+   - 取得使用者同意後才透過 `edit` 更新，保留使用者原有的其他全域指令。
+
+- **完成條件（Completion Criterion）**：全域 `AGENTS.md`（及選配的 `CLAUDE.md`）已包含正確的 `<WorkspaceRoot>` 引導規則，並向使用者輸出全域初始化完成清單。

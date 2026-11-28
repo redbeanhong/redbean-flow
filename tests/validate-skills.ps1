@@ -1,0 +1,146 @@
+Param()
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$failed = 0
+
+function Assert-True {
+    param(
+        [bool]$Condition,
+        [string]$Message
+    )
+    if ($Condition) {
+        Write-Host "[PASS] $Message" -ForegroundColor Green
+    } else {
+        Write-Host "[FAIL] $Message" -ForegroundColor Red
+        $script:failed++
+    }
+}
+
+function Test-FileNonEmpty {
+    param([string]$RelativePath)
+    $fullPath = Join-Path $repoRoot $RelativePath
+    $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
+    if (-not $exists) {
+        Assert-True $false "File exists and non-empty: $RelativePath (Missing)"
+        return $null
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+    $content = [System.Text.Encoding]::UTF8.GetString($bytes)
+    $nonEmpty = -not [string]::IsNullOrWhiteSpace($content)
+    Assert-True $nonEmpty "File exists and non-empty: $RelativePath"
+    return $content
+}
+
+function Test-SkillYamlAndCompletion {
+    param([string]$RelativePath)
+    $content = Test-FileNonEmpty -RelativePath $RelativePath
+    if ($null -eq $content) { return }
+
+    # Remove UTF-8 BOM if present
+    if ($content.Length -gt 0 -and [int]$content[0] -eq 0xFEFF) {
+        $content = $content.Substring(1)
+    }
+
+    $hasFrontmatter = $content -match '(?s)\A---\r?\n(.*?)\r?\n---'
+    Assert-True $hasFrontmatter "$RelativePath has YAML frontmatter (--- ... ---)"
+    if ($hasFrontmatter) {
+        $yamlBlock = $Matches[1]
+        $hasName = $yamlBlock -match '(?m)^name:\s*\S+'
+        $hasDesc = $yamlBlock -match '(?m)^description:\s*\S+'
+        Assert-True $hasName "$RelativePath frontmatter has valid 'name' field"
+        Assert-True $hasDesc "$RelativePath frontmatter has valid 'description' field"
+    }
+
+    # Check for Completion Criterion or Chinese "完成條件" (\u5B8C\u6210\u689D\u4EF6)
+    $kwCompletionZh = [regex]::Unescape("\u5B8C\u6210\u689D\u4EF6")
+    $hasCompletion = ($content -match [regex]::Escape($kwCompletionZh)) -or ($content -match 'Completion Criterion') -or ($content -match 'Completion Criteria')
+    Assert-True $hasCompletion "$RelativePath contains Completion Criterion ($kwCompletionZh)"
+    return $content
+}
+
+Write-Host "=== 1. Validate Core Project Pillars ===" -ForegroundColor Cyan
+Test-FileNonEmpty -RelativePath "README.md" | Out-Null
+Test-FileNonEmpty -RelativePath "doc/arch/README.md" | Out-Null
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep") -PathType Leaf) "doc/arch/adr/.gitkeep exists"
+Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
+
+Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
+$tplDocName = [regex]::Unescape("_\u6A21\u677F_Doc")
+
+Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md" | Out-Null
+Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
+Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
+Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
+
+# 草稿 (\u8349\u7A3F), 拷問 (\u62F7\u554F), 待派工 (\u5F85\u6D3E\u5DE5), 備註紀錄 (\u5099\u8A3B\u7D00\u9304)
+$categories = @(
+    [regex]::Unescape("\u8349\u7A3F"),
+    [regex]::Unescape("\u62F7\u554F"),
+    [regex]::Unescape("\u5F85\u6D3E\u5DE5"),
+    [regex]::Unescape("\u5099\u8A3B\u7D00\u9304")
+)
+# 結束 (\u7D50\u675F), 廢棄 (\u5EE2\u68C4)
+$subStatuses = @(
+    [regex]::Unescape("\u7D50\u675F"),
+    [regex]::Unescape("\u5EE2\u68C4")
+)
+
+foreach ($cat in $categories) {
+    foreach ($sub in $subStatuses) {
+        $dirRel = "templates/$tplDocName/$cat/$sub"
+        $dirFull = Join-Path $repoRoot $dirRel
+        Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+    }
+}
+
+$templatesRoot = Join-Path $repoRoot "templates"
+$hardcodeHits = @()
+if (Test-Path -LiteralPath $templatesRoot -PathType Container) {
+    $templateFiles = Get-ChildItem -LiteralPath $templatesRoot -Recurse -File
+    $forbiddenPatterns = @(
+        "C:\Users\abcd4",
+        "C:/Users/abcd4",
+        "D:\orca\MyWorkspace",
+        "D:/orca/MyWorkspace",
+        "D:\Coding\redbean-flow",
+        "D:/Coding/redbean-flow"
+    )
+    foreach ($file in $templateFiles) {
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        $raw = [System.Text.Encoding]::UTF8.GetString($bytes)
+        if ([string]::IsNullOrEmpty($raw)) { continue }
+        foreach ($pat in $forbiddenPatterns) {
+            if ($raw -match [regex]::Escape($pat)) {
+                $hardcodeHits += "$($file.FullName) contains hardcoded path '$pat'"
+            }
+        }
+    }
+} else {
+    $hardcodeHits += "templates/ directory does not exist"
+}
+
+Assert-True ($hardcodeHits.Count -eq 0) "templates/ contains no personal hardcoded paths (e.g. C:\Users\abcd4)"
+if ($hardcodeHits.Count -gt 0) {
+    $hardcodeHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n=== 3. Validate Initialization Skills (rb-root-init, rb-project-init) ===" -ForegroundColor Cyan
+$rootInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-root-init/SKILL.md"
+if ($null -ne $rootInitContent) {
+    Assert-True ($rootInitContent -match 'Junction' -and $rootInitContent -match '_Global_Doc') "skills/rb-root-init/SKILL.md covers Directory Junction and _Global_Doc initialization"
+}
+
+$projInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-project-init/SKILL.md"
+if ($null -ne $projInitContent) {
+    Assert-True ($projInitContent -match 'git worktree list' -and $projInitContent -match 'info/exclude') "skills/rb-project-init/SKILL.md covers 'git worktree list' detection and Mode B (.git/info/exclude)"
+}
+
+if ($failed -gt 0) {
+    Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
+    exit 1
+} else {
+    Write-Host "`n[RESULT] All validation checks PASSED!" -ForegroundColor Green
+    exit 0
+}
