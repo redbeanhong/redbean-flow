@@ -26,8 +26,11 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 3. **要掛載全域技能連結的目標 Agent 目錄清單**：
    - 預設勾選：`~/.config/opencode/skills`、`~/.agents/skills`
    - 可選勾選：`~/.claude/skills`
+4. **預設 Worktree 命名與 Git Commit 訊息語言 (`<GitNamingLanguage>`)**：
+   - **選項 A：繁體中文（預設推薦）**——Worktree 名稱使用中文任務摘要，Commit 訊息格式為 `feat: 中文說明`、`doc: 中文說明`、`fix: 中文說明`（並自動執行 `git config --global core.quotepath false` 防止終端機中文路徑轉義亂碼）。
+   - **選項 B：英文（English）**——Worktree 分支與 Commit 訊息使用英文（適合有強制全英文 Git 規範的團隊）。
 
-- **完成條件（Completion Criterion）**：已取得使用者明確確認的 `<WorkspaceRoot>`、四大角色參數配置（`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>`）與要掛載的全域技能目錄清單。
+- **完成條件（Completion Criterion）**：已取得使用者明確確認的 `<WorkspaceRoot>`、四大角色參數配置（`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>`）、預設 Worktree / Commit 語言配置（`<GitNamingLanguage>`）與要掛載的全域技能目錄清單。
 
 ---
 

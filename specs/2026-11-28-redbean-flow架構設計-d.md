@@ -92,5 +92,6 @@
 - 不在本專案實作遠端 CI/CD 或 GitHub Actions（本地 PowerShell 驗證腳本即可在任何 Windows / PowerShell 環境零相依執行）。
 
 ## Review 微調紀錄
-- **微調項目**：新增個人工作區 `審核/`（含 `結束/` 與 `廢棄/`）目錄規範，將 `rb-code-review` 產出的 400 字一頁式極簡審查包落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（不污染程式碼 Repo Git 狀態），並在人類驗收通過執行 `rb-merge` 合併回主分支時，自動將該審查包歸檔至 `審核/結束/`。
-- **變更檔案**：`templates/_模板_Doc/審核/`、`templates/_模板_Doc/README.md`、`skills/rb-root-init/SKILL.md`、`skills/rb-project-init/SKILL.md`、`skills/rb-code-review/SKILL.md`、`skills/rb-implement/SKILL.md`、`skills/rb-merge/SKILL.md`、`doc/arch/README.md`、`README.md`、`tests/validate-skills.ps1`
+- **微調項目 1**：新增個人工作區 `審核/`（含 `結束/` 與 `廢棄/`）目錄規範，將 `rb-code-review` 產出的 400 字一頁式極簡審查包落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（不污染程式碼 Repo Git 狀態），並在人類驗收通過執行 `rb-merge` 合併回主分支時，自動將該審查包歸檔至 `審核/結束/`。
+- **微調項目 2**：新增「Worktree 命名與 Git Commit 訊息語言 (`<GitNamingLanguage>`)」配置（於 `rb-root-init` 與 `rb-project-init` 可選，預設推薦為**繁體中文**，Commit 格式如 `feat: 中文說明`、`doc: 中文說明`，並自動設定 `git config core.quotepath false`）。
+- **變更檔案**：`.opencode/skills/rb-iron-rules/SKILL.md`、`templates/rb-iron-rules-SKILL.md`、`templates/_模板_Doc/審核/`、`templates/_模板_Doc/README.md`、`skills/rb-root-init/SKILL.md`、`skills/rb-project-init/SKILL.md`、`skills/rb-implement/SKILL.md`、`skills/rb-tdd/SKILL.md`、`skills/rb-arch-update/SKILL.md`、`skills/rb-code-review/SKILL.md`、`skills/rb-merge/SKILL.md`、`doc/arch/README.md`、`README.md`、`tests/validate-skills.ps1`

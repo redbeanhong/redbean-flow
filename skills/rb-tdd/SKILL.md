@@ -77,7 +77,7 @@ description: 當實作 AI（Worker）被工頭派發子單（specs/YYYY-MM-DD-<�
 2. **檢查變更範圍（Scope Check）**：
    - 執行 `git status` 與 `git diff`，確認沒有修改到 `Out of Scope` 的檔案，也沒有誤改 `doc/arch/` 藍圖。
 3. **執行 Git Commit**：
-   - 將本子單的程式碼與測試變更 Commit 至當前任務分支，並確認 `git status --porcelain` 為空（乾淨狀態）。
+   - 依據專案設定的 Commit 語言（預設為**繁體中文**，格式如 `feat: <繁體中文簡明描述> (-a)`、`fix: <繁體中文簡明描述>`），將本子單的程式碼與測試變更 Commit 至當前任務分支，並確認 `git status --porcelain` 為空（乾淨狀態）。
 4. **向工頭發送完成通知**：
    - 若為 Orca 派工的 Worker Session，執行 `orca orchestration send --type worker_done --outcome succeeded`（包含 3 句話摘要：完成了什麼、驗證結果為何、是否有剩餘事項），並立刻結束回合。
 

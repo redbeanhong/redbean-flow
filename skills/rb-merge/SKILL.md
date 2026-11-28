@@ -54,10 +54,10 @@ description: 當使用者在任務 Worktree 驗收測試完成並下達口令「
 
 當任務分支 `<TaskBranch>` 已在 Step 2 吸收了最新 `<BaseBranch>` 並驗證測試全綠後，此時合併回 `<BaseBranch>` 保證為零衝突的乾淨狀態：
 
-1. 確認 `<BaseWorktreePath>` 位於 `<BaseBranch>` 分支，並執行 `--no-ff`（No Fast-Forward）合併以保留清晰的任務分支合併節點：
+1. 確認 `<BaseWorktreePath>` 位於 `<BaseBranch>` 分支，並執行 `--no-ff`（No Fast-Forward）合併以保留清晰的任務分支合併節點（依專案 Commit 語言配置，預設繁體中文）：
    ```bash
    git -C "<BaseWorktreePath>" checkout "<BaseBranch>"
-   git -C "<BaseWorktreePath>" merge --no-ff "<TaskBranch>" -m "Merge branch '<TaskBranch>' into <BaseBranch>"
+   git -C "<BaseWorktreePath>" merge --no-ff "<TaskBranch>" -m "merge: 合併任務分支 '<TaskBranch>' 至 <BaseBranch>"
    ```
 2. 執行 `git -C "<BaseWorktreePath>" log -1 --oneline` 與 `git -C "<BaseWorktreePath>" status --porcelain`，確認 `<BaseBranch>` 已成功產生 Merge Commit 且工作區乾淨。
 

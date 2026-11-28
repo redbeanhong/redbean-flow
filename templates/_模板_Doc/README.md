@@ -51,6 +51,10 @@
   - **模式 A（團隊共享模式，預設）**：`doc/arch/`、`specs/`、`.opencode/skills/rb-iron-rules/`、`AGENTS.md` 皆納入 Git 版控並可正常 Commit。
   - **模式 B（本地隱身模式，不污染遠端 Git）**：上述檔案保留於專案目錄供各 Worktree 與 Agent 原生讀取，但由 `rb-project-init` 自動寫入 `.git/info/exclude`（Git 本地忽略清單，不修改 `.gitignore` 亦不提交至遠端）。
 - **預設基準分支（Base Branch）**：未特別交代時以「**當前討論基地所在的分支**」為準（寫入交接檔）；有指定則依使用者指定（Fallback 預設為 `master`）。
+- **Worktree 命名與 Git Commit 訊息語言（`<GitNamingLanguage>`）**：預設為 **繁體中文**（可依專案需求改為英文）。
+  - **Worktree 名稱**：使用直覺的中文任務摘要（例如 `orca worktree create --name <中文任務名稱>`）。
+  - **Git Commit 訊息格式**：`<type>: <繁體中文簡明描述>`（例如 `feat: 實作需求草稿與邊界拷問技能`、`doc: 新增 <任務名稱> 規格檔`、`doc: 同步更新 doc/arch 架構藍圖`）。
+  - *(註：使用中文命名時，建議設定 `git config core.quotepath false` 以確保 Git 正常顯示中文字元)*
 
 ### 四大角色 Agent / Model 配置表
 
@@ -75,10 +79,10 @@
    從回傳 JSON 取得新 Worktree 路徑 (`<NewWorktreePath>`)。
 2. **搬移並 Commit Spec**：
    - 將剛產出的 `specs/YYYY-MM-DD-<摘要>-*.md` 移至 `<NewWorktreePath>/specs/`（保持討論基地乾淨）。
-   - 在新 Worktree 直接 Commit Spec：
+   - 在新 Worktree 直接 Commit Spec（依本專案語言配置，預設使用繁體中文）：
      ```bash
      git -C "<NewWorktreePath>" add specs/
-     git -C "<NewWorktreePath>" commit -m "docs: add specs for <任務名稱>"
+     git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
      ```
 3. **啟動派工 AI（工頭 Session）**：
    ```bash

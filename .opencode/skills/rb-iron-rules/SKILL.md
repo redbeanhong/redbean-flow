@@ -12,7 +12,10 @@ description: redbean-flow 專案自身的開發鐵則、技能撰寫規範、範
 ## 一、語言與排版規範
 
 1. **全面使用繁體中文**：所有 Markdown 文件、技能說明、範本與腳本註解一律使用**繁體中文**撰寫，語氣白話簡潔。
-2. **UTF-8 編碼安全**：所有檔案一律以 UTF-8 儲存；PowerShell 測試腳本處理中文路徑或關鍵字時，確保在 Windows PowerShell 5.1 與 PowerShell 7 (`pwsh`) 下皆能正確解析執行。
+2. **Worktree 與 Git Commit 訊息語言（繁體中文）**：
+   - 建立任務 Worktree（`orca worktree create --name <任務名稱>`）與撰写 Git Commit 訊息時，預設使用**繁體中文**（例如 `feat: 建立專案四大支柱與初始化技能 (-a)`、`doc: 新增架構設計規格檔`、`doc: 同步更新 doc/arch 架構藍圖`）。
+   - 為避免 Git 在終端機將中文檔名或分支顯示為八進位轉義碼（`\346\236...`），建議啟用 `git config core.quotepath false`。
+3. **UTF-8 編碼安全**：所有檔案一律以 UTF-8 儲存；PowerShell 測試腳本處理中文路徑或關鍵字時，確保在 Windows PowerShell 5.1 與 PowerShell 7 (`pwsh`) 下皆能正確解析執行。
 
 ---
 

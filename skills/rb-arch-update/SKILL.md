@@ -40,10 +40,10 @@ description: 當標準開發通道的所有子單（-a, -b...）皆已完成並�
 1. 讀取 `doc/arch/README.md`（以及相關的 `doc/arch/<模組>.md`）。
 2. 同步更新目錄樹快查表、模組職責說明或公開介面契約（保持精煉準確，不貼冗長實作細節）。
 3. 執行專案自動化驗證（如 `powershell -NoProfile -File ./tests/validate-skills.ps1`）確認未破壞任何檢查。
-4. 將藍圖更新 Commit 入當前分支：
+4. 將藍圖更新 Commit 入當前分支（依專案 Commit 語言配置，預設使用繁體中文）：
    ```bash
    git add doc/arch/
-   git commit -m "docs(arch): sync architecture blueprint with task changes"
+   git commit -m "doc: 同步更新 doc/arch 架構藍圖"
    ```
 
 ### 路徑 B：不影響架構藍圖（純內部實作或局部微調）

@@ -37,11 +37,12 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
      - 將 `doc/arch/`、`specs/`、`.opencode/skills/rb-iron-rules/`、`AGENTS.md` 放在程式碼專案內並納入正常 Git 版控，讓團隊成員共享架構藍圖、鐵則與正式規格。
    - **模式 B：本地隱身模式（適合禁止 Commit AI 設定檔的公司專案）**
      - 上述四項路徑依然建立於程式碼專案目錄內（確保各 Worktree 與 Coding Agent 皆能原生讀取），但自動將 `specs/`、`doc/arch/`、`.opencode/`、`AGENTS.md` 寫入該 Repo 的 **`.git/info/exclude`**（Git 本地忽略清單），既不出現在 `git status` 也不會修改團隊的 `.gitignore`。
-2. **本專案四大角色 AI 模型配置與測試指令確認**：
+2. **本專案四大角色 AI 模型配置、Worktree / Commit 語言與測試指令確認**：
    - 是否沿用 `<WorkspaceRoot>/_模板_Doc/README.md` 的全域預設角色配置（工頭 Coordinator、實作 Worker、獨立審核員 Reviewer），或針對本專案客製化覆蓋？
+   - **本專案 Worktree 命名與 Git Commit 訊息語言 (`<GitNamingLanguage>`)**：是否沿用全域預設（預設推薦：**繁體中文**，如 `feat: 中文說明`、`doc: 中文說明`；若選中文則自動確認 `git config core.quotepath false`），或針對本專案改為英文？
    - 探測到的自動化測試指令 `<TestCommand>` 是否正確？
 
-- **完成條件（Completion Criterion）**：使用者已明確拍板「模式 A 或模式 B」、「本專案角色模型配置」以及「自動化測試指令 `<TestCommand>`」。
+- **完成條件（Completion Criterion）**：使用者已明確拍板「模式 A 或模式 B」、「本專案角色模型配置」、「Worktree 與 Commit 訊息語言（繁體中文或英文）」以及「自動化測試指令 `<TestCommand>`」。
 
 ---
 

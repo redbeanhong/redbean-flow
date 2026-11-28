@@ -19,7 +19,7 @@ description: 當使用者在討論基地說出「派工」，或當新 Worktree 
 - 確認討論基地當前所在分支與 `<BaseBranch>` 一致（若不一致，先確保基於 `<BaseBranch>` 建立新 Worktree）。
 
 ### 2. 建立隔離的任務 Worktree
-執行 Orca Worktree 建立指令：
+依照 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 設定的 Worktree 與 Commit 語言（預設為**繁體中文**，直接使用中文任務摘要作為 `<任務名稱>`），執行 Orca Worktree 建立指令：
 ```bash
 orca worktree create --name <任務名稱> --json
 ```
@@ -27,10 +27,10 @@ orca worktree create --name <任務名稱> --json
 
 ### 3. 搬移 `specs/YYYY-MM-DD-<摘要>-*.md` 至新 Worktree 並 Commit
 - 將討論基地剛產出的 `specs/YYYY-MM-DD-<摘要>-*.md` 移動（Move）至 `<NewWorktreePath>/specs/`，保持討論基地工作區乾淨。
-- 在 `<NewWorktreePath>` 將正式規格 Commit 入任務分支（若專案為模式 B 本地隱身模式，`.git/info/exclude` 已生效，則按專案規範保留於新 Worktree 或加 `-f` 本地提交、不強制推遠端）：
+- 在 `<NewWorktreePath>` 依專案設定的 Commit 語言（預設繁體中文 `doc: ...`）將正式規格 Commit 入任務分支（若專案為模式 B 本地隱身模式，`.git/info/exclude` 已生效，則按專案規範保留於新 Worktree 或加 `-f` 本地提交、不強制推遠端）：
   ```bash
   git -C "<NewWorktreePath>" add specs/
-  git -C "<NewWorktreePath>" commit -m "docs: add specs for <任務名稱>"
+  git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
   ```
 
 ### 4. 啟動新 Worktree 的派工工頭（Coordinator）Session
