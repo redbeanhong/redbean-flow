@@ -77,6 +77,13 @@ redbean-flow/
   - **主 Repo 名稱偵測**：`rb-project-init` 一律透過 `git worktree list` 第一行（Main Worktree）取得 `<ProjectName>`，避免誤用分支 worktree 資料夾名稱。
   - **雙模式版控支援**：模式 A 納入 Git 版控；模式 B 寫入 `.git/info/exclude` 達成跨 Worktree 本地隱身。
 
-### 3. 自動化驗證模組（`tests/validate-skills.ps1`）
-- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、YAML frontmatter、步驟完成條件（Completion Criterion）與無硬編碼路徑契約。
+### 3. 全流程 12 支核心開發技能（`skills/rb-*/`）
+- **職責**：涵蓋雙軌開發工作流的所有階段（階段 0 初始化、階段 1~3 思考拆單、階段 4 多代理派工與 TDD 審核、快速微調通道、階段 5~6 合併與收尾）。
+- **核心契約**：
+  - 每支 `SKILL.md` 皆具備合法 YAML Frontmatter（`name`、`description`）與每個步驟明確的 **`完成條件（Completion Criterion）`**。
+  - `rb-code-review` 採用漸進式揭露（Progressive Disclosure）將 Fowler 12 項程式碼壞味道基線拆分至同目錄附檔 `smells.md`，並強制唯讀、產出 400 字內三軸審查包交由人類裁決（不自動退回重派）。
+  - `rb-implement` 強制遵守 **Orca 事件喚醒鐵律**（啟動 Worker 後立刻結束回合，禁止輪詢/sleep）與 **3 次 / 2 次失敗熔斷機制**。
+
+### 4. 自動化驗證模組（`tests/validate-skills.ps1`）
+- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、12 支技能 YAML frontmatter、步驟完成條件（Completion Criterion）、`smells.md` 基線與無硬編碼路徑契約。
 - **執行方式**：`powershell -NoProfile -File ./tests/validate-skills.ps1`（退出碼 `0` 代表全綠通過）。
