@@ -175,6 +175,69 @@ if ($null -ne $toSpecContent) {
     Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
 }
 
+Write-Host "`n=== 5. Validate Stage 4 Multi-Agent Implementation, TDD, Arch Update & Code Review Skills ===" -ForegroundColor Cyan
+$implContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-implement/SKILL.md"
+if ($null -ne $implContent) {
+    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match 'specs/') "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs/)"
+    Assert-True ($implContent -match 'worker-start' -and $implContent -match 'in-progress' -and $implContent -match 'needs-you' -and $implContent -match 'in-review') "skills/rb-implement/SKILL.md covers Step B orchestration, event-driven wake, 2-retry circuit breaker (needs-you), and in-review status"
+    Assert-True ($implContent -match 'rb-arch-update' -and $implContent -match 'rb-code-review') "skills/rb-implement/SKILL.md coordinates rb-arch-update and independent rb-code-review worker session"
+}
+
+$tddContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-tdd/SKILL.md"
+if ($null -ne $tddContent) {
+    Assert-True ($tddContent -match 'Seams' -and $tddContent -match 'Vertical') "skills/rb-tdd/SKILL.md covers Testing Seams and Vertical red-green slices"
+    $hasAntiPatterns = ($tddContent -match 'Implementation-coupled') -and
+                       ($tddContent -match 'Tautological') -and
+                       ($tddContent -match 'Horizontal slicing')
+    Assert-True $hasAntiPatterns "skills/rb-tdd/SKILL.md prohibits all 3 testing anti-patterns (Implementation-coupled, Tautological, Horizontal slicing)"
+    Assert-True ($tddContent -match '3' -and ($tddContent -match 'Circuit Breaker' -or $tddContent -match [regex]::Escape([regex]::Unescape("\u7194\u65B7")))) "skills/rb-tdd/SKILL.md includes 3-consecutive-failure circuit breaker rule"
+}
+
+# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0)
+$kwNoArchUpdate = [regex]::Unescape("\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0")
+$archUpdateContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-arch-update/SKILL.md"
+if ($null -ne $archUpdateContent) {
+    Assert-True ($archUpdateContent -match 'doc/arch/' -and $archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md covers syncing doc/arch/ and explicit '$kwNoArchUpdate' statement when unchanged"
+}
+
+# 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E)
+$kwNoAutoRedispatch = [regex]::Unescape("\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E")
+$reviewContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-code-review/SKILL.md"
+if ($null -ne $reviewContent) {
+    Assert-True ($reviewContent -match 'Read-Only' -or $reviewContent -match [regex]::Escape([regex]::Unescape("\u552F\u8B80"))) "skills/rb-code-review/SKILL.md enforces strictly Read-Only behavior"
+    Assert-True ($reviewContent -match 'Spec Axis' -and $reviewContent -match 'Smells Axis' -and $reviewContent -match 'Security') "skills/rb-code-review/SKILL.md covers 3-axis triage check (Spec, Iron Rules & Smells, Security & Crash)"
+    Assert-True ($reviewContent -match '400' -and $reviewContent -match 'smells\.md' -and $reviewContent -match [regex]::Escape($kwNoAutoRedispatch)) "skills/rb-code-review/SKILL.md covers <400-word review package, link to smells.md, and no auto-redispatch ($kwNoAutoRedispatch)"
+}
+
+$smellsContent = Test-FileNonEmpty -RelativePath "skills/rb-code-review/smells.md"
+if ($null -ne $smellsContent) {
+    $fowlerSmells = @(
+        "Mysterious Name",
+        "Duplicated Code",
+        "Feature Envy",
+        "Data Clumps",
+        "Primitive Obsession",
+        "Repeated Switches",
+        "Shotgun Surgery",
+        "Divergent Change",
+        "Speculative Generality",
+        "Message Chains",
+        "Middle Man",
+        "Refused Bequest"
+    )
+    $missingSmells = @()
+    foreach ($smell in $fowlerSmells) {
+        if ($smellsContent -notmatch [regex]::Escape($smell)) {
+            $missingSmells += $smell
+        }
+    }
+    Assert-True ($missingSmells.Count -eq 0) "skills/rb-code-review/smells.md contains all 12 Fowler Code Smells baseline"
+    if ($missingSmells.Count -gt 0) {
+        Write-Host "   -> Missing smells: $($missingSmells -join ', ')" -ForegroundColor Yellow
+    }
+    Assert-True ($smellsContent -match 'The repo overrides' -and $smellsContent -match 'Judgement call') "skills/rb-code-review/smells.md includes both governing principles ('The repo overrides' and 'Judgement call')"
+}
+
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
     exit 1
