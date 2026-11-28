@@ -137,6 +137,44 @@ if ($null -ne $projInitContent) {
     Assert-True ($projInitContent -match 'git worktree list' -and $projInitContent -match 'info/exclude') "skills/rb-project-init/SKILL.md covers 'git worktree list' detection and Mode B (.git/info/exclude)"
 }
 
+Write-Host "`n=== 4. Validate Pre-Implementation Thinking & Splitting Skills (rb-draft, rb-grill, rb-to-spec) ===" -ForegroundColor Cyan
+# 30 秒心智圖 (30 \u79D2\u5FC3\u667A\u5716)
+$kwMindmap = [regex]::Unescape("30 \u79D2\u5FC3\u667A\u5716")
+$draftContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-draft/SKILL.md"
+if ($null -ne $draftContent) {
+    Assert-True ($draftContent -match [regex]::Escape($kwMindmap)) "skills/rb-draft/SKILL.md requires '$kwMindmap'"
+    Assert-True ($draftContent -match 'mermaid') "skills/rb-draft/SKILL.md covers Mermaid diagrams"
+    Assert-True ($draftContent -match 'Draft Approval Gate' -or ($draftContent -match 'rb-grill' -and $draftContent -match 'rb-quick')) "skills/rb-draft/SKILL.md covers hard Draft Approval Gate (routing to rb-grill or rb-quick)"
+}
+
+# 狀態燈號: ❓ (\u2753), ✅ (\u2705), 🔄 (\uD83D\uDD04), ⏭️ (\u23ED)
+$iconQuestion = [regex]::Unescape("\u2753")
+$iconCheck = [regex]::Unescape("\u2705")
+$iconFollowup = [regex]::Unescape("\uD83D\uDD04")
+$iconSkip = [regex]::Unescape("\u23ED")
+$grillContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-grill/SKILL.md"
+if ($null -ne $grillContent) {
+    $hasAllIcons = ($grillContent -match [regex]::Escape($iconQuestion)) -and
+                   ($grillContent -match [regex]::Escape($iconCheck)) -and
+                   ($grillContent -match [regex]::Escape($iconFollowup)) -and
+                   ($grillContent -match [regex]::Escape($iconSkip))
+    Assert-True $hasAllIcons "skills/rb-grill/SKILL.md includes all 4 outline status icons ($iconQuestion, $iconCheck, $iconFollowup, $iconSkip)"
+    Assert-True ($grillContent -match 'Round 1' -and $grillContent -match 'Round 2') "skills/rb-grill/SKILL.md covers multi-round batch grilling (Round 1 / Round 2)"
+    Assert-True ($grillContent -match 'rb-draft') "skills/rb-grill/SKILL.md includes fallback mechanism to rb-draft"
+}
+
+# 來源基準分支 (\u4F86\u6E90\u57FA\u6E96\u5206\u652F), 待派工 (\u5F85\u6D3E\u5DE5), 結束 (\u7D50\u675F)
+$kwBaseBranch = [regex]::Unescape("\u4F86\u6E90\u57FA\u6E96\u5206\u652F")
+$kwPendingDispatch = [regex]::Unescape("\u5F85\u6D3E\u5DE5")
+$kwArchived = [regex]::Unescape("\u7D50\u675F")
+$toSpecContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-to-spec/SKILL.md"
+if ($null -ne $toSpecContent) {
+    Assert-True ($toSpecContent -match [regex]::Escape($kwBaseBranch) -and $toSpecContent -match 'git branch --show-current') "skills/rb-to-spec/SKILL.md covers Base Branch ($kwBaseBranch) detection rules"
+    Assert-True ($toSpecContent -match 'Seams' -and $toSpecContent -match '-a' -and $toSpecContent -match '-b') "skills/rb-to-spec/SKILL.md covers vertical tracer-bullet sub-spec splitting (-a, -b) and Testing Seams confirmation"
+    Assert-True ($toSpecContent -match 'specs/' -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public specs/ and private $kwPendingDispatch/ handoff file output"
+    Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
+}
+
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
     exit 1
