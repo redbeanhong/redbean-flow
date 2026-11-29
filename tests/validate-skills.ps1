@@ -1,0 +1,304 @@
+Param()
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$failed = 0
+
+function Assert-True {
+    param(
+        [bool]$Condition,
+        [string]$Message
+    )
+    if ($Condition) {
+        Write-Host "[PASS] $Message" -ForegroundColor Green
+    } else {
+        Write-Host "[FAIL] $Message" -ForegroundColor Red
+        $script:failed++
+    }
+}
+
+function Test-FileNonEmpty {
+    param([string]$RelativePath)
+    $fullPath = Join-Path $repoRoot $RelativePath
+    $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
+    if (-not $exists) {
+        Assert-True $false "File exists and non-empty: $RelativePath (Missing)"
+        return $null
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+    $content = [System.Text.Encoding]::UTF8.GetString($bytes)
+    $nonEmpty = -not [string]::IsNullOrWhiteSpace($content)
+    Assert-True $nonEmpty "File exists and non-empty: $RelativePath"
+    return $content
+}
+
+function Test-SkillYamlAndCompletion {
+    param([string]$RelativePath)
+    $content = Test-FileNonEmpty -RelativePath $RelativePath
+    if ($null -eq $content) { return }
+
+    # Remove UTF-8 BOM if present
+    if ($content.Length -gt 0 -and [int]$content[0] -eq 0xFEFF) {
+        $content = $content.Substring(1)
+    }
+
+    $hasFrontmatter = $content -match '(?s)\A---\r?\n(.*?)\r?\n---'
+    Assert-True $hasFrontmatter "$RelativePath has YAML frontmatter (--- ... ---)"
+    if ($hasFrontmatter) {
+        $yamlBlock = $Matches[1]
+        $hasName = $yamlBlock -match '(?m)^name:\s*\S+'
+        $hasDesc = $yamlBlock -match '(?m)^description:\s*\S+'
+        Assert-True $hasName "$RelativePath frontmatter has valid 'name' field"
+        Assert-True $hasDesc "$RelativePath frontmatter has valid 'description' field"
+    }
+
+    # Check for Completion Criterion or Chinese "完成條件" (\u5B8C\u6210\u689D\u4EF6)
+    $kwCompletionZh = [regex]::Unescape("\u5B8C\u6210\u689D\u4EF6")
+    $hasCompletion = ($content -match [regex]::Escape($kwCompletionZh)) -or ($content -match 'Completion Criterion') -or ($content -match 'Completion Criteria')
+    Assert-True $hasCompletion "$RelativePath contains Completion Criterion ($kwCompletionZh)"
+    return $content
+}
+
+Write-Host "=== 1. Validate Core Project Pillars ===" -ForegroundColor Cyan
+Test-FileNonEmpty -RelativePath "README.md" | Out-Null
+Test-FileNonEmpty -RelativePath "doc/arch/README.md" | Out-Null
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep") -PathType Leaf) "doc/arch/adr/.gitkeep exists"
+Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
+
+Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
+$tplDocName = [regex]::Unescape("_\u6A21\u677F_Doc")
+
+$tplReadmeContent = Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md"
+if ($null -ne $tplReadmeContent) {
+    Assert-True ($tplReadmeContent -match 'rb-implement' -and $tplReadmeContent -match 'rb-merge' -and $tplReadmeContent -match 'rb-cleanup' -and $tplReadmeContent -match '--no-ff' -and $tplReadmeContent -match 'orca worktree rm') "templates/$tplDocName/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+}
+Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
+Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
+Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
+
+# 草稿 (\u8349\u7A3F), 拷問 (\u62F7\u554F), 待派工 (\u5F85\u6D3E\u5DE5), 審核 (\u5BE9\u6838), 備註紀錄 (\u5099\u8A3B\u7D00\u9304)
+$categories = @(
+    [regex]::Unescape("\u8349\u7A3F"),
+    [regex]::Unescape("\u62F7\u554F"),
+    [regex]::Unescape("\u5F85\u6D3E\u5DE5"),
+    [regex]::Unescape("\u5BE9\u6838"),
+    [regex]::Unescape("\u5099\u8A3B\u7D00\u9304")
+)
+# 結束 (\u7D50\u675F), 廢棄 (\u5EE2\u68C4)
+$subStatuses = @(
+    [regex]::Unescape("\u7D50\u675F"),
+    [regex]::Unescape("\u5EE2\u68C4")
+)
+
+foreach ($cat in $categories) {
+    foreach ($sub in $subStatuses) {
+        $dirRel = "templates/$tplDocName/$cat/$sub"
+        $dirFull = Join-Path $repoRoot $dirRel
+        Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+    }
+}
+
+$templatesRoot = Join-Path $repoRoot "templates"
+$hardcodeHits = @()
+if (Test-Path -LiteralPath $templatesRoot -PathType Container) {
+    $templateFiles = Get-ChildItem -LiteralPath $templatesRoot -Recurse -File
+    $forbiddenPatterns = @(
+        "C:\Users\abcd4",
+        "C:/Users/abcd4",
+        "D:\orca\MyWorkspace",
+        "D:/orca/MyWorkspace",
+        "D:\Coding\redbean-flow",
+        "D:/Coding/redbean-flow"
+    )
+    foreach ($file in $templateFiles) {
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        $raw = [System.Text.Encoding]::UTF8.GetString($bytes)
+        if ([string]::IsNullOrEmpty($raw)) { continue }
+        foreach ($pat in $forbiddenPatterns) {
+            if ($raw -match [regex]::Escape($pat)) {
+                $hardcodeHits += "$($file.FullName) contains hardcoded path '$pat'"
+            }
+        }
+    }
+} else {
+    $hardcodeHits += "templates/ directory does not exist"
+}
+
+Assert-True ($hardcodeHits.Count -eq 0) "templates/ contains no personal hardcoded paths (e.g. C:\Users\abcd4)"
+if ($hardcodeHits.Count -gt 0) {
+    $hardcodeHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n=== 3. Validate Initialization Skills (rb-root-init, rb-project-init) ===" -ForegroundColor Cyan
+$rootInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-root-init/SKILL.md"
+if ($null -ne $rootInitContent) {
+    Assert-True ($rootInitContent -match 'Junction' -and $rootInitContent -match '_Global_Doc') "skills/rb-root-init/SKILL.md covers Directory Junction and _Global_Doc initialization"
+}
+
+$projInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-project-init/SKILL.md"
+if ($null -ne $projInitContent) {
+    Assert-True ($projInitContent -match 'git worktree list' -and $projInitContent -match 'info/exclude') "skills/rb-project-init/SKILL.md covers 'git worktree list' detection and Mode B (.git/info/exclude)"
+}
+
+Write-Host "`n=== 4. Validate Pre-Implementation Thinking & Splitting Skills (rb-draft, rb-grill, rb-to-spec) ===" -ForegroundColor Cyan
+# 30 秒心智圖 (30 \u79D2\u5FC3\u667A\u5716)
+$kwMindmap = [regex]::Unescape("30 \u79D2\u5FC3\u667A\u5716")
+$draftContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-draft/SKILL.md"
+if ($null -ne $draftContent) {
+    Assert-True ($draftContent -match [regex]::Escape($kwMindmap)) "skills/rb-draft/SKILL.md requires '$kwMindmap'"
+    Assert-True ($draftContent -match 'mermaid') "skills/rb-draft/SKILL.md covers Mermaid diagrams"
+    Assert-True ($draftContent -match 'Draft Approval Gate' -or ($draftContent -match 'rb-grill' -and $draftContent -match 'rb-quick')) "skills/rb-draft/SKILL.md covers hard Draft Approval Gate (routing to rb-grill or rb-quick)"
+}
+
+# 狀態燈號: ❓ (\u2753), ✅ (\u2705), 🔄 (\uD83D\uDD04), ⏭️ (\u23ED)
+$iconQuestion = [regex]::Unescape("\u2753")
+$iconCheck = [regex]::Unescape("\u2705")
+$iconFollowup = [regex]::Unescape("\uD83D\uDD04")
+$iconSkip = [regex]::Unescape("\u23ED")
+$grillContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-grill/SKILL.md"
+if ($null -ne $grillContent) {
+    $hasAllIcons = ($grillContent -match [regex]::Escape($iconQuestion)) -and
+                   ($grillContent -match [regex]::Escape($iconCheck)) -and
+                   ($grillContent -match [regex]::Escape($iconFollowup)) -and
+                   ($grillContent -match [regex]::Escape($iconSkip))
+    Assert-True $hasAllIcons "skills/rb-grill/SKILL.md includes all 4 outline status icons ($iconQuestion, $iconCheck, $iconFollowup, $iconSkip)"
+    Assert-True ($grillContent -match 'Round 1' -and $grillContent -match 'Round 2') "skills/rb-grill/SKILL.md covers multi-round batch grilling (Round 1 / Round 2)"
+    Assert-True ($grillContent -match 'rb-draft') "skills/rb-grill/SKILL.md includes fallback mechanism to rb-draft"
+}
+
+# 來源基準分支 (\u4F86\u6E90\u57FA\u6E96\u5206\u652F), 待派工 (\u5F85\u6D3E\u5DE5), 結束 (\u7D50\u675F)
+$kwBaseBranch = [regex]::Unescape("\u4F86\u6E90\u57FA\u6E96\u5206\u652F")
+$kwPendingDispatch = [regex]::Unescape("\u5F85\u6D3E\u5DE5")
+$kwArchived = [regex]::Unescape("\u7D50\u675F")
+$toSpecContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-to-spec/SKILL.md"
+if ($null -ne $toSpecContent) {
+    Assert-True ($toSpecContent -match [regex]::Escape($kwBaseBranch) -and $toSpecContent -match 'git branch --show-current') "skills/rb-to-spec/SKILL.md covers Base Branch ($kwBaseBranch) detection rules"
+    Assert-True ($toSpecContent -match 'Seams' -and $toSpecContent -match '-a' -and $toSpecContent -match '-b') "skills/rb-to-spec/SKILL.md covers vertical tracer-bullet sub-spec splitting (-a, -b) and Testing Seams confirmation"
+    Assert-True ($toSpecContent -match 'specs/' -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public specs/ and private $kwPendingDispatch/ handoff file output"
+    Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
+}
+
+Write-Host "`n=== 5. Validate Stage 4 Multi-Agent Implementation, TDD, Arch Update & Code Review Skills ===" -ForegroundColor Cyan
+$implContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-implement/SKILL.md"
+if ($null -ne $implContent) {
+    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match 'specs/') "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs/)"
+    Assert-True ($implContent -match 'worker-start' -and $implContent -match 'in-progress' -and $implContent -match 'needs-you' -and $implContent -match 'in-review') "skills/rb-implement/SKILL.md covers Step B orchestration, event-driven wake, 2-retry circuit breaker (needs-you), and in-review status"
+    Assert-True ($implContent -match 'rb-arch-update' -and $implContent -match 'rb-code-review') "skills/rb-implement/SKILL.md coordinates rb-arch-update and independent rb-code-review worker session"
+}
+
+$tddContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-tdd/SKILL.md"
+if ($null -ne $tddContent) {
+    Assert-True ($tddContent -match 'Seams' -and $tddContent -match 'Vertical') "skills/rb-tdd/SKILL.md covers Testing Seams and Vertical red-green slices"
+    $hasAntiPatterns = ($tddContent -match 'Implementation-coupled') -and
+                       ($tddContent -match 'Tautological') -and
+                       ($tddContent -match 'Horizontal slicing')
+    Assert-True $hasAntiPatterns "skills/rb-tdd/SKILL.md prohibits all 3 testing anti-patterns (Implementation-coupled, Tautological, Horizontal slicing)"
+    Assert-True ($tddContent -match '3' -and ($tddContent -match 'Circuit Breaker' -or $tddContent -match [regex]::Escape([regex]::Unescape("\u7194\u65B7")))) "skills/rb-tdd/SKILL.md includes 3-consecutive-failure circuit breaker rule"
+}
+
+# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0)
+$kwNoArchUpdate = [regex]::Unescape("\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0")
+$archUpdateContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-arch-update/SKILL.md"
+if ($null -ne $archUpdateContent) {
+    Assert-True ($archUpdateContent -match 'doc/arch/' -and $archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md covers syncing doc/arch/ and explicit '$kwNoArchUpdate' statement when unchanged"
+}
+
+# 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E)
+$kwNoAutoRedispatch = [regex]::Unescape("\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E")
+$reviewContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-code-review/SKILL.md"
+if ($null -ne $reviewContent) {
+    Assert-True ($reviewContent -match 'Read-Only' -or $reviewContent -match [regex]::Escape([regex]::Unescape("\u552F\u8B80"))) "skills/rb-code-review/SKILL.md enforces strictly Read-Only behavior"
+    Assert-True ($reviewContent -match 'Spec Axis' -and $reviewContent -match 'Smells Axis' -and $reviewContent -match 'Security') "skills/rb-code-review/SKILL.md covers 3-axis triage check (Spec, Iron Rules & Smells, Security & Crash)"
+    Assert-True ($reviewContent -match '400' -and $reviewContent -match 'smells\.md' -and $reviewContent -match [regex]::Escape($kwNoAutoRedispatch)) "skills/rb-code-review/SKILL.md covers <400-word review package, link to smells.md, and no auto-redispatch ($kwNoAutoRedispatch)"
+}
+
+$smellsContent = Test-FileNonEmpty -RelativePath "skills/rb-code-review/smells.md"
+if ($null -ne $smellsContent) {
+    $fowlerSmells = @(
+        "Mysterious Name",
+        "Duplicated Code",
+        "Feature Envy",
+        "Data Clumps",
+        "Primitive Obsession",
+        "Repeated Switches",
+        "Shotgun Surgery",
+        "Divergent Change",
+        "Speculative Generality",
+        "Message Chains",
+        "Middle Man",
+        "Refused Bequest"
+    )
+    $missingSmells = @()
+    foreach ($smell in $fowlerSmells) {
+        if ($smellsContent -notmatch [regex]::Escape($smell)) {
+            $missingSmells += $smell
+        }
+    }
+    Assert-True ($missingSmells.Count -eq 0) "skills/rb-code-review/smells.md contains all 12 Fowler Code Smells baseline"
+    if ($missingSmells.Count -gt 0) {
+        Write-Host "   -> Missing smells: $($missingSmells -join ', ')" -ForegroundColor Yellow
+    }
+    Assert-True ($smellsContent -match 'The repo overrides' -and $smellsContent -match 'Judgement call') "skills/rb-code-review/smells.md includes both governing principles ('The repo overrides' and 'Judgement call')"
+}
+
+Write-Host "`n=== 6. Validate Fast-Track & Closing Skills (rb-quick, rb-merge, rb-cleanup) and 12-Skill Inventory ===" -ForegroundColor Cyan
+# 草稿/結束 (\u8349\u7A3F/\u7D50\u675F), Review 微調紀錄 (Review \u5FAE\u8ABF\u7D00\u9304)
+$kwDraftDone = [regex]::Unescape("\u8349\u7A3F/\u7D50\u675F")
+$kwReviewLog = [regex]::Unescape("Review \u5FAE\u8ABF\u7D00\u9304")
+$quickContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-quick/SKILL.md"
+if ($null -ne $quickContent) {
+    Assert-True ($quickContent -match [regex]::Escape($kwDraftDone) -and $quickContent -match [regex]::Escape($kwReviewLog) -and $quickContent -match 'Worktree') "skills/rb-quick/SKILL.md covers all 3 entry branches (Draft express archiving to $kwDraftDone, In-Review appending $kwReviewLog, and Master ad-hoc fix)"
+    Assert-True ($quickContent -match 'rb-iron-rules' -and $quickContent -match 'rb-arch-update' -and $quickContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-quick/SKILL.md enforces all 3 Exit Gates (Iron Rules check, Automated tests all green, and rb-arch-update blueprint sync)"
+}
+
+$mergeContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-merge/SKILL.md"
+if ($null -ne $mergeContent) {
+    Assert-True ($mergeContent -match 'git merge' -and $mergeContent -match '<BaseBranch>' -and $mergeContent -match 'git status --porcelain') "skills/rb-merge/SKILL.md covers clean working tree check and merging <BaseBranch> into task worktree first"
+    Assert-True ($mergeContent -match 'resolving-merge-conflicts' -and $mergeContent -match '--abort') "skills/rb-merge/SKILL.md covers Matt Pocock 5-step conflict resolution, forbids git merge --abort, and reruns automated tests"
+    Assert-True ($mergeContent -match '--no-ff' -and $mergeContent -match '<TaskBranch>' -and $mergeContent -match 'completed' -and $mergeContent -match 'git push') "skills/rb-merge/SKILL.md covers git merge --no-ff <TaskBranch> on <BaseBranch>, workspace-status completed, and strictly no auto git push"
+}
+
+$cleanupContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-cleanup/SKILL.md"
+if ($null -ne $cleanupContent) {
+    Assert-True ($cleanupContent -match 'status --porcelain' -and $cleanupContent -match 'branch --merged' -and $cleanupContent -match '<BaseBranch>') "skills/rb-cleanup/SKILL.md enforces hard safety checks (no uncommitted changes and <TaskBranch> merged into <BaseBranch>)"
+    Assert-True ($cleanupContent -match 'Set-Location\s+"<MainRepoPath>"' -and $cleanupContent -match 'orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch') "skills/rb-cleanup/SKILL.md enforces Set-Location `"<MainRepoPath>`" before orca worktree rm --delete-branch"
+}
+
+# Validate all 12 skills exist and are listed in doc/arch/README.md
+$all12Skills = @(
+    "rb-root-init",
+    "rb-project-init",
+    "rb-draft",
+    "rb-grill",
+    "rb-to-spec",
+    "rb-implement",
+    "rb-tdd",
+    "rb-arch-update",
+    "rb-code-review",
+    "rb-quick",
+    "rb-merge",
+    "rb-cleanup"
+)
+$archContent = Test-FileNonEmpty -RelativePath "doc/arch/README.md"
+$missingInArch = @()
+foreach ($sk in $all12Skills) {
+    $skPath = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    if (-not (Test-Path -LiteralPath $skPath -PathType Leaf)) {
+        $missingInArch += "$sk (SKILL.md missing)"
+    } elseif ($null -ne $archContent -and $archContent -notmatch [regex]::Escape($sk)) {
+        $missingInArch += "$sk (missing in doc/arch/README.md)"
+    }
+}
+Assert-True ($missingInArch.Count -eq 0) "All 12 rb-* skills exist and are documented in doc/arch/README.md"
+if ($missingInArch.Count -gt 0) {
+    Write-Host "   -> Missing skills: $($missingInArch -join ', ')" -ForegroundColor Yellow
+}
+
+if ($failed -gt 0) {
+    Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
+    exit 1
+} else {
+    Write-Host "`n[RESULT] All validation checks PASSED!" -ForegroundColor Green
+    exit 0
+}

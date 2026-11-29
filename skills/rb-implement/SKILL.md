@@ -1,0 +1,145 @@
+---
+name: rb-implement
+description: 當使用者在討論基地說出「派工」，或當新 Worktree 的派工工頭（Coordinator）Session 被啟動時使用。負責基於交接檔的「來源基準分支 (Base Branch)」建立隔離 Worktree、搬移並 Commit specs/、啟動工頭 Session；工頭依相依順序（-a -> -b...）派發 rb-tdd 給實作 AI，嚴守「Orca 事件喚醒鐵律（禁止輪詢/sleep）」與「2 次退回熔斷機制」，全部子單完成並歸檔至 待派工/結束/ 後，由工頭統一執行一次 rb-arch-update 更新藍圖，最後另開獨立審核員 Session 執行 rb-code-review 並將 400 字審查包直接交由人類裁決（in-review）。
+---
+
+# `rb-implement`：多代理工頭派工與編排技能（階段 4）
+
+本技能採用**雙階段角色觸發**設計，串聯「討論基地架構師 AI」與「新 Worktree 派工工頭 AI（Coordinator）」，確保多代理開發過程具備嚴格的分支隔離、事件驅動喚醒、失敗熔斷保護與獨立客觀審核。
+
+---
+
+## 階段一（步驟 A）：在討論基地對架構師 AI 喊「派工」時執行
+
+當使用者在討論基地完成 `rb-to-spec` 並說出「**派工**」時，討論基地的 AI 依序執行以下 4 個動作：
+
+### 1. 讀取 `待派工/` 交接檔並確認 `來源基準分支 (Base Branch)`
+- 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有派工交接檔（`YYYY-MM-DD-<摘要>-*.md`，忽略 `結束/` 與 `廢棄/`）。
+- 檢查交接檔內記載的 `來源基準分支 (Base Branch)`（例如 `master` 或 `rel/2.0/master`）；若未填寫則以討論基地當前分支（`git branch --show-current`）為準。
+- 確認討論基地當前所在分支與 `<BaseBranch>` 一致（若不一致，先確保基於 `<BaseBranch>` 建立新 Worktree）。
+
+### 2. 建立隔離的任務 Worktree
+依照 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 設定的 Worktree 與 Commit 語言（預設為**繁體中文**，直接使用中文任務摘要作為 `<任務名稱>`），執行 Orca Worktree 建立指令：
+```bash
+orca worktree create --name <任務名稱> --json
+```
+從回傳的 JSON 解析出新 Worktree 絕對路徑 `<NewWorktreePath>`。
+
+### 3. 搬移 `specs/YYYY-MM-DD-<摘要>-*.md` 至新 Worktree 並 Commit
+- 將討論基地剛產出的 `specs/YYYY-MM-DD-<摘要>-*.md` 移動（Move）至 `<NewWorktreePath>/specs/`，保持討論基地工作區乾淨。
+- 在 `<NewWorktreePath>` 依專案設定的 Commit 語言（預設繁體中文 `doc: ...`）將正式規格 Commit 入任務分支（若專案為模式 B 本地隱身模式，`.git/info/exclude` 已生效，則按專案規範保留於新 Worktree 或加 `-f` 本地提交、不強制推遠端）：
+  ```bash
+  git -C "<NewWorktreePath>" add specs/
+  git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
+  ```
+
+### 4. 啟動新 Worktree 的派工工頭（Coordinator）Session
+讀取 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 中的派工工頭參數配置（`<CoordinatorAgentArgs>`），啟動派工工頭 Session：
+```bash
+orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README.md 與 rb-implement 技能，接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+```
+
+- **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於 `<BaseBranch>` 建立完成，`specs/YYYY-MM-DD-<摘要>-*.md` 已移入新 Worktree（討論基地無殘留未提交的該批 Spec），且派工工頭 Session 已成功啟動。
+
+---
+
+## 階段二（步驟 B）：派工工頭 Session 啟動後自動執行
+
+當你被啟動為新 Worktree 的「**派工 AI（工頭 / Coordinator）**」時，請嚴格依序執行以下編排流程：
+
+### Step B1：更新看板狀態與排定子單派工順序
+1. 將當前任務 Worktree 的看板狀態設為進行中（`in-progress`）：
+   ```bash
+   orca worktree set --worktree current --workspace-status in-progress
+   ```
+2. 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有交接檔（`YYYY-MM-DD-<摘要>-a.md`、`-b.md`...），確認每張子單的先後相依順序（`-a` ➔ `-b` ➔ `-c`）與對應的 `specs/YYYY-MM-DD-<摘要>-*.md` 路徑。
+
+- **完成條件（Completion Criterion）**：Worktree 看板狀態已更新為 `in-progress`，且工頭已掌握所有待派工子單的執行順序與對應 Spec 路徑。
+
+---
+
+### Step B2：依序啟動實作 AI（執行 `rb-tdd`）與「Orca 事件喚醒鐵律」
+
+1. **派發當前順位的子單給實作 AI（Worker）**：
+   依照 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 的實作工程師配置（`<WorkerAgentArgs>`），透過 `orca orchestration worker-start` 在當前 Worktree 啟動實作 AI 執行 `rb-tdd`：
+   - **重要參數限制**：**不要加 `--keep-open`**（讓實作 AI 完成後自動收合 Session）；若使用 `--agent opencode2` 等不支援在啟動時附帶 `--model` / `--effort` 的旗標組合，則省略不支援的參數。
+   ```bash
+   orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "<子單代號與標題>" --spec-file "specs/YYYY-MM-DD-<摘要>-<子單代號>.md"
+   ```
+   *(若使用 `--spec` 傳入補充指令，請明確要求實作 AI 載入並嚴格遵循 `rb-tdd` 技能：僅在約定 Seams 寫測試、遵守 3 次連續失敗熔斷機制、且不要修改 `doc/arch/` 藍圖)*
+
+2. **⚠️ Orca 事件喚醒鐵律（Event-driven Wake Iron Rule）**：
+   - 當工頭執行 `orca orchestration worker-start` 成功啟動實作 AI（或審核員 AI）後，**工頭必須立刻結束當前對話回合（End your turn）**！
+   - **嚴禁在 Shell 裡寫迴圈輪詢（Poll / sleep loop）**，也**嚴禁自行呼叫 plain `orca orchestration check` 搶走信箱喚醒訊息**。
+   - 當實作 AI 完成任務並呼叫 `worker_done`（或遭遇阻礙呼叫 `escalation` / `ask`）時，Orca 系統會自動將訊息推入本對話並喚醒工頭。
+
+- **完成條件（Completion Criterion）**：已透過 `orca orchestration worker-start` 啟動當前子單的實作 AI，且工頭立即停止後續動作、結束當前對話回合（End turn）等待 Orca 事件喚醒。
+
+---
+
+### Step B3：被喚醒後的驗收、歸檔與「2 次退回熔斷機制」
+
+每當工頭被 Orca 的 `worker_done`（或 `escalation`）訊息喚醒時，立刻針對該張子單執行驗收：
+
+1. **執行雙重客觀驗收**：
+   - **測試驗收**：親自執行該子單約定的 Testing Seam 與專案自動化測試指令，確認 **0 失敗（Exit Code `0`）**。
+   - **版控驗收**：執行 `git status --porcelain` 與 `git log -1 --oneline`，確認所有程式碼與測試變更皆已 Commit 乾淨。
+2. **分支處理 A——驗收通過**：
+   - 將該張已完成的交接檔從 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-<子單代號>.md` 移動歸檔至 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/結束/`。
+   - 若 `待派工/` 第一層仍有下一張子單（例如 `-b`），立即回到 **Step B2** 啟動下一張子單的實作 AI，並再次結束回合等待喚醒。
+   - 若所有子單皆已移入 `待派工/結束/`，進入 **Step B4**。
+3. **分支處理 B——驗收未過或實作 AI 觸發 3 次失敗熔斷（工頭 2 次退回熔斷機制）**：
+   - 若實作 AI 回報觸發了「單一子單 3 次連續測試失敗熔斷」，或工頭驗收發現測試紅燈 / 漏做規格 / 未 Commit：
+   - 工頭附上具體失敗原因與修正指引，最多退回重派 **2 次**（每次重派同樣遵守事件喚醒鐵律，啟動後立刻結束回合）。
+   - **觸發熔斷停機**：若同一張子單退回重派達 **2 次** 仍失敗，工頭**立刻停止繼續派工**，執行以下指令將看板切為 `needs-you` 並標記未讀，在對話窗貼出失敗摘要請人類架構師介入裁決：
+     ```bash
+     orca worktree set --worktree current --workspace-status needs-you --unread
+     ```
+
+- **完成條件（Completion Criterion）**：所有子單皆已通過測試與 Git 乾淨度驗收，且對應交接檔已全數移入 `待派工/結束/`（第一層 `待派工/` 已無該任務的待辦交接檔）；或者在退回達 2 次仍失敗時已切為 `needs-you` 停機交由人類裁決。
+
+---
+
+### Step B4：工頭統一執行架構藍圖同步（`rb-arch-update`）
+
+當所有子單（`-a`, `-b`...）皆實作完成並歸檔至 `待派工/結束/` 後，為了避免小模型在半成品階段反覆翻修藍圖，由**派工工頭親自執行一次 `rb-arch-update` 技能**：
+
+1. 檢視整個任務分支相對於 `<BaseBranch>` 的所有變更（`git diff <BaseBranch>...HEAD`）。
+2. 若有新增、刪除或修改模組職責、公開介面、資料表或目錄結構，同步更新 `doc/arch/README.md`（或對應模組藍圖）並執行 Git Commit。
+3. 若無影響架構藍圖，明確記錄「經檢查無需更新 `doc/arch/` 藍圖」。
+
+- **完成條件（Completion Criterion）**：工頭已執行完畢 `rb-arch-update`，`doc/arch/` 藍圖與當前程式碼架構完全一致，且工作區 `git status --porcelain` 為空。
+
+---
+
+### Step B5：啟動獨立唯讀審核員 AI（`rb-code-review`）
+
+藍圖同步完成後，工頭**不得自己兼任最終 Code Review**，必須透過 `orca orchestration worker-start` 另開一個**全新的獨立審核員 AI Session** 執行 `rb-code-review`：
+
+```bash
+orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "最終唯讀三軸總審核 (rb-code-review)" --spec "請載入並嚴格執行 rb-code-review 技能（含讀取同目錄 smells.md）。針對 git diff <BaseBranch>...HEAD 與 specs/YYYY-MM-DD-<摘要>-*.md 進行強制唯讀的三軸快篩（規格達成度 / 專案鐵則與壞味道 / 資安與致命風險），嚴禁修改任何專案檔案或執行 git commit，完成後透過 worker_done 回傳 400 字以內的『一頁式極簡審查包』。"
+```
+
+- **遵守事件喚醒鐵律**：啟動獨立審核員 Session 後，工頭**立刻結束當前對話回合（End your turn）**，等待審核員呼叫 `worker_done` 喚醒工頭。
+
+- **完成條件（Completion Criterion）**：已啟動獨立審核員 Worker Session 執行 `rb-code-review`，且工頭已結束回合等待 Orca 喚醒。
+
+---
+
+### Step B6：存檔並貼出 400 字審查包，切換看板為 `in-review` 交人類裁決（不自動退回重派）
+
+當工頭被獨立審核員的 `worker_done` 喚醒並取得「一頁式極簡審查包（400 字內）」後：
+
+1. **禁止自動退回重派（Human-in-the-loop Decision）**：
+   - **不論審查包內的總評燈號是 🟢 綠燈、🟡 黃燈或 🔴 紅燈，工頭皆不得自動退回重派給實作 AI！**
+   - 原因：審核員標示的邊界疑問（例如是否屬於 Scope Creep 或壞味道取捨）常涉及人類主觀設計意圖，若自動重派反而容易把好程式碼改壞或浪費時間。
+2. **落地存檔至個人工作區 `審核/`、完整貼出審查包並切換看板通知人類**：
+   - 確認該份 400 字審查包已寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員僅在 `worker_done` 訊息回傳尚未寫檔，由工頭立刻寫入該路徑）。
+   - 將獨立審核員產出的 400 字審查包完整貼在工頭對話窗。
+   - 執行以下指令將 Worktree 看板狀態切換為 `in-review` 並標記 `--unread` 通知人類測試與拍板：
+     ```bash
+     orca worktree set --worktree current --workspace-status in-review --unread
+     ```
+   - 提示使用者：「**所有子單實作、藍圖同步與獨立唯讀總審核已完成！審查包已存於 `審核/YYYY-MM-DD-<摘要>-review.md`，上方為獨立審核員的三軸審查包，請您進行測試與最終裁決。若需微調請直接指示；若確認無誤，請下達口令『合併回主分支』（觸發 `rb-merge`）。**」
+
+- **完成條件（Completion Criterion）**：獨立審核員的 400 字三軸審查包已落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並完整貼於工頭對話窗，未觸發任何自動重派，且 Worktree 看板已更新為 `in-review --unread`。
