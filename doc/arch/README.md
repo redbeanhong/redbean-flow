@@ -20,6 +20,7 @@
 
 ```text
 redbean-flow/
+├── LICENSE                                # MIT 開源授權條款 (含原作者 Matt Pocock 版權聲明)
 ├── README.md                              # 開源/團隊安裝與雙軌開發工作流總覽
 ├── .opencode/
 │   └── skills/

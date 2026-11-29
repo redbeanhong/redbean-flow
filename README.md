@@ -125,3 +125,13 @@ flowchart TD
    ```powershell
    powershell -NoProfile -File ./tests/validate-skills.ps1
    ```
+
+---
+
+## 五、授權與致謝 (License & Credits)
+
+本專案採用 [MIT License](./LICENSE) 開源授權。
+
+- **靈感與改寫來源**：本專案中部分技能（如 `rb-grill`、`rb-to-spec`、`rb-tdd`、`rb-code-review`、`rb-merge` 等）之設計概念與流程框架，參考並改寫自 [Matt Pocock](https://github.com/mattpocock) 的開源專案 [`mattpocock/skills`](https://github.com/mattpocock/skills)（MIT License）。
+- **本專案改造範圍**：針對 **Orca 多代理 IDE 調度**、**公私工作區分流**、**平價高速模型（Flash）拆單與熔斷機制** 進行架構重組，並以繁體中文重新設計所有技能指令與自動化測試。
+
