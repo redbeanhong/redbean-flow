@@ -61,9 +61,9 @@
 | 角色名稱 | 負責階段與技能 | Orca 調度參數配置 |
 | :--- | :--- | :--- |
 | **1. 架構師 (Architect)** | 主 Repo / 討論基地：`rb-draft`、`rb-grill`、`rb-to-spec` | 使用者當前開啟的對話 Session |
-| **2. 派工工頭 (Coordinator)** | 新 Worktree 控場：`rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup` | `<CoordinatorAgentArgs>`（預設範例：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon --effort low`） |
-| **3. 實作工程師 (Worker)** | 寫程式與測試：`rb-tdd`（單一子單連敗 3 次熔斷回報） | `<WorkerAgentArgs>`（預設範例：`--agent opencode2` 或 `--agent opencode --model opencode-go/deepseek-v4.1-flash`） |
-| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（另開獨立 Worker Session 產出 400 字審查包） | `<ReviewerAgentArgs>`（預設範例：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon`） |
+| **2. 派工工頭 (Coordinator)** | 新 Worktree 控場：`rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup` | `<CoordinatorAgentArgs>`（推薦預設：`--agent opencode --model opencode-go/gemini-4-argon`） |
+| **3. 實作工程師 (Worker)** | 寫程式與測試：`rb-tdd`（單一子單連敗 3 次熔斷回報） | `<WorkerAgentArgs>`（推薦預設：`--agent opencode --model opencode-go/deepseek-v4.1-flash`） |
+| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（另開獨立 Worker Session 產出 400 字審查包） | `<ReviewerAgentArgs>`（推薦預設：`--agent opencode --model opencode-go/gemini-4-argon`） |
 
 ---
 

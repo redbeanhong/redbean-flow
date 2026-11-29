@@ -84,10 +84,10 @@ flowchart TD
 
 | 角色名稱 | 負責階段與技能 | Orca 調度參數範例（預設配置） | 可替換配置範例 |
 | :--- | :--- | :--- | :--- |
-| **1. 架構師 (Architect)** | 主 Repo / 討論基地：`rb-draft`、`rb-grill`、`rb-to-spec` | 使用者當前開啟的對話 Session（如 `opencode2` 或 `claude`） | 任意主力推理模型（Claude Opus / Sonnet、GPT-5.4、Gemini Pro） |
-| **2. 派工工頭 (Coordinator)** | 新 Worktree 控場：`rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup` | `--agent opencode2`（或 `--agent opencode --model opencode-go/gemini-4-argon --effort low`） | `--agent claude --model claude-sonnet-4-6` |
-| **3. 實作工程師 (Worker)** | 寫程式與測試：`rb-tdd`（單一子單連敗 3 次熔斷回報） | `--agent opencode2`（或 `--agent opencode --model opencode-go/deepseek-v4.1-flash`） | `--agent codex` 或其他高性價比 Coding 模型 |
-| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（產出 400 字審查包，交人類裁決） | **一律另開獨立 Worker Session**（`--agent opencode2`） | 指定高階模型獨立唯讀審查 Diff 與測試結果 |
+| **1. 架構師 (Architect)** | 主 Repo / 討論基地：`rb-draft`、`rb-grill`、`rb-to-spec` | 使用者當前開啟的對話 Session（如 `opencode` 或 `claude`） | 任意主力推理模型（Claude Opus / Sonnet、GPT-5.4、Gemini Pro） |
+| **2. 派工工頭 (Coordinator)** | 新 Worktree 控場：`rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup` | `--agent opencode --model opencode-go/gemini-4-argon` | `--agent claude --model claude-sonnet-4-6` |
+| **3. 實作工程師 (Worker)** | 寫程式與測試：`rb-tdd`（單一子單連敗 3 次熔斷回報） | `--agent opencode --model opencode-go/deepseek-v4.1-flash` | `--agent codex` 或其他高性價比 Coding 模型 |
+| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（產出 400 字審查包，交人類裁決） | **一律另開獨立 Worker Session**（`--agent opencode --model opencode-go/gemini-4-argon`） | 指定高階模型獨立唯讀審查 Diff 與測試結果 |
 
 ---
 

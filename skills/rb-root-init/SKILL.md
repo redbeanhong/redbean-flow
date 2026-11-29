@@ -17,12 +17,12 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
    - **個人工作站根目錄 (`<WorkspaceRoot>`)**：用來存放各專案的私人思考區（`<WorkspaceRoot>/<ProjectName>_Doc`）與公版範本（`<WorkspaceRoot>/_模板_Doc`）。
    - **預設 Worktree 目錄 (`<WorktreeRoot>`)**：Orca 建立分支 worktree 的預設根目錄。
    - **本 `redbean-flow` Repo 路徑 (`<RedbeanFlowRepoPath>`)**：自動偵測當前 `redbean-flow` 所在絕對路徑並請使用者確認。
-2. **四大角色預設 AI Agent 與模型配置**：
-   請使用者確認或自訂以下四個角色在 Orca 中的預設調度參數（`--agent`、`--model`、`--effort`）：
+2. **四大角色預設 AI Agent 與模型配置（必須單獨列出三個調度角色向使用者確認，禁止將所有設定打包成單一「全部使用預設值」選項帶過）**：
+   請向使用者清楚列出以下角色在 Orca 中的預計調度參數（`--agent`、`--model`），讓使用者逐一確認或自訂（**注意：在 Orca 中使用 `--agent opencode` 指定 `--model` 時，不支援加 `--effort`，請勿附加 `--effort` 參數**）：
    - **1. 架構師 (Architect)**：主 Repo / 討論基地負責 `rb-draft`、`rb-grill`、`rb-to-spec`（預設為使用者開啟的對話 Session）。
-   - **2. 派工工頭 (Coordinator / `<CoordinatorAgentArgs>`)**：負責 `rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup`（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon --effort low`）。
-   - **3. 實作工程師 (Worker / `<WorkerAgentArgs>`)**：負責 `rb-tdd` 紅綠燈開發（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/deepseek-v4.1-flash`）。
-   - **4. 獨立審核員 (Reviewer / `<ReviewerAgentArgs>`)**：另開獨立唯讀 Worker Session 執行 `rb-code-review`（例如：`--agent opencode2` 或 `--agent opencode --model opencode-go/gemini-4-argon`）。
+   - **2. 派工工頭 (Coordinator / `<CoordinatorAgentArgs>`)**：負責 `rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup`（推薦預設：`--agent opencode --model opencode-go/gemini-4-argon`）。
+   - **3. 實作工程師 (Worker / `<WorkerAgentArgs>`)**：負責 `rb-tdd` 紅綠燈開發（推薦預設：`--agent opencode --model opencode-go/deepseek-v4.1-flash`）。
+   - **4. 獨立審核員 (Reviewer / `<ReviewerAgentArgs>`)**：另開獨立唯讀 Worker Session 執行 `rb-code-review`（推薦預設：`--agent opencode --model opencode-go/gemini-4-argon`）。
 3. **要掛載全域技能連結的目標 Agent 目錄清單**：
    - 預設勾選：`~/.config/opencode/skills`、`~/.agents/skills`
    - 可選勾選：`~/.claude/skills`
