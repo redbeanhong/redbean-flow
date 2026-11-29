@@ -117,7 +117,7 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
 藍圖同步完成後，工頭**不得自己兼任最終 Code Review**，必須透過 `orca orchestration worker-start` 另開一個**全新的獨立審核員 AI Session** 執行 `rb-code-review`：
 
 ```bash
-orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "最終唯讀三軸總審核 (rb-code-review)" --spec "請載入並嚴格執行 rb-code-review 技能（含讀取同目錄 smells.md）。針對 git diff <BaseBranch>...HEAD 與 specs/YYYY-MM-DD-<摘要>-*.md 進行強制唯讀的三軸快篩（規格達成度 / 專案鐵則與壞味道 / 資安與致命風險），嚴禁修改任何專案檔案或執行 git commit，完成後透過 worker_done 回傳 400 字以內的『一頁式極簡審查包』。"
+orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "最終唯讀三軸總審核 (rb-code-review)" --spec "請載入並嚴格執行 rb-code-review 技能（含讀取同目錄 smells.md）。針對 git diff <BaseBranch>...HEAD 與 specs/YYYY-MM-DD-<摘要>-*.md 進行強制唯讀的三軸快篩（規格達成度 / 專案鐵則與壞味道 / 資安與致命風險），嚴禁修改任何專案檔案或執行 git commit，將『Part 1：400 字內一頁式極簡審查包（摘要）』與『Part 2：詳細問題清單（含檔案位置、行號、嚴重程度與具體建議）』完整寫入 <WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md，完成後透過 worker_done 回傳 400 字以內的『一頁式極簡審查包（摘要）』。"
 ```
 
 - **遵守事件喚醒鐵律**：啟動獨立審核員 Session 後，工頭**立刻結束當前對話回合（End your turn）**，等待審核員呼叫 `worker_done` 喚醒工頭。
@@ -126,20 +126,20 @@ orca orchestration worker-start --environment local --worktree current --agent <
 
 ---
 
-### Step B6：存檔並貼出 400 字審查包，切換看板為 `in-review` 交人類裁決（不自動退回重派）
+### Step B6：確認雙層審查報告存檔並貼出 400 字審查摘要，切換看板為 `in-review` 交人類裁決（不自動退回重派）
 
-當工頭被獨立審核員的 `worker_done` 喚醒並取得「一頁式極簡審查包（400 字內）」後：
+當工頭被獨立審核員的 `worker_done` 喚醒並取得「一頁式極簡審查包（400 字內摘要）」後：
 
 1. **禁止自動退回重派（Human-in-the-loop Decision）**：
    - **不論審查包內的總評燈號是 🟢 綠燈、🟡 黃燈或 🔴 紅燈，工頭皆不得自動退回重派給實作 AI！**
    - 原因：審核員標示的邊界疑問（例如是否屬於 Scope Creep 或壞味道取捨）常涉及人類主觀設計意圖，若自動重派反而容易把好程式碼改壞或浪費時間。
-2. **落地存檔至個人工作區 `審核/`、完整貼出審查包並切換看板通知人類**：
-   - 確認該份 400 字審查包已寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員僅在 `worker_done` 訊息回傳尚未寫檔，由工頭立刻寫入該路徑）。
-   - 將獨立審核員產出的 400 字審查包完整貼在工頭對話窗。
+2. **確認雙層報告落地存檔至個人工作區 `審核/`、貼出 400 字審查摘要並切換看板通知人類**：
+   - 確認包含「Part 1：400 字內極簡審查包摘要」與「Part 2：詳細問題清單（含檔案位置、行號、嚴重度、修改建議）」的完整審查報告已寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員僅在 `worker_done` 訊息回傳尚未寫檔，由工頭立刻寫入該路徑）。
+   - 將獨立審核員產出的 400 字內「一頁式極簡審查包（摘要）」完整貼在工頭對話窗。
    - 執行以下指令將 Worktree 看板狀態切換為 `in-review` 並標記 `--unread` 通知人類測試與拍板：
      ```bash
      orca worktree set --worktree current --workspace-status in-review --unread
      ```
-   - 提示使用者：「**所有子單實作、藍圖同步與獨立唯讀總審核已完成！審查包已存於 `審核/YYYY-MM-DD-<摘要>-review.md`，上方為獨立審核員的三軸審查包，請您進行測試與最終裁決。若需微調請直接指示；若確認無誤，請下達口令『合併回主分支』（觸發 `rb-merge`）。**」
+   - 提示使用者：「**所有子單實作、藍圖同步與獨立唯讀總審核已完成！完整審查報告（含詳細問題位置與行號）已存於 `審核/YYYY-MM-DD-<摘要>-review.md`，上方為 400 字內的一頁式極簡審查摘要，請您進行測試與最終裁決。若需依 Finding 編號微調請直接指示；若確認無誤，請下達口令『合併回主分支』（觸發 `rb-merge`）。**」
 
-- **完成條件（Completion Criterion）**：獨立審核員的 400 字三軸審查包已落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並完整貼於工頭對話窗，未觸發任何自動重派，且 Worktree 看板已更新為 `in-review --unread`。
+- **完成條件（Completion Criterion）**：獨立審核員的雙層審查報告（400 字摘要 + 詳細問題清單）已落地存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，400 字審查摘要已貼於工頭對話窗，未觸發任何自動重派，且 Worktree 看板已更新為 `in-review --unread`。

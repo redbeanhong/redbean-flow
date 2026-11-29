@@ -1,6 +1,6 @@
 ---
 name: rb-code-review
-description: 當所有子單實作與藍圖同步（rb-arch-update）完成後，由派工工頭另開獨立唯讀審核員 AI Session 時使用；或於 rb-quick 快速通道的收尾守門員階段使用。吸收 Matt Pocock code-review 與漸進式揭露（Progressive Disclosure）精神，強制唯讀（嚴禁改檔或 commit），針對 git diff <BaseBranch>...HEAD 執行三軸快篩（規格達成度 Spec / 專案鐵則與 smells.md 12 項壞味道 / 資安與致命風險 Security & Crash），產出 400 字以內「一頁式極簡審查包」，不自動退回重派，直接交由人類裁決。
+description: 當所有子單實作與藍圖同步（rb-arch-update）完成後，由派工工頭另開獨立唯讀審核員 AI Session 時使用；或於 rb-quick 快速通道的收尾守門員階段使用。吸收 Matt Pocock code-review 與漸進式揭露（Progressive Disclosure）精神，強制唯讀（嚴禁改檔或 commit），針對 git diff <BaseBranch>...HEAD 執行三軸快篩（規格達成度 Spec / 專案鐵則與 smells.md 12 項壞味道 / 資安與致命風險 Security & Crash），採雙層審查報告設計：對話窗維持 400 字以內「一頁式極簡審查包（摘要）」，完整詳細問題清單（含檔案位置、行號、嚴重程度及具體建議）輸出至個人工作區 審核/YYYY-MM-DD-<摘要>-review.md，不自動退回重派，直接交由人類裁決。
 ---
 
 # `rb-code-review`：獨立唯讀三軸總審核技能（階段 4c）
@@ -9,13 +9,16 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 
 ---
 
-## 核心護欄：強制唯讀與「不自動退回重派」鐵律
+## 核心護欄：強制唯讀、「雙層漸進式審查報告」與「不自動退回重派」鐵律
 
 1. **對程式碼專案強制唯讀（Strictly Read-Only on Code Repo）**：
    - 獨立審核員在整個執行過程中**嚴禁修改、新增或刪除程式碼專案（Git Worktree）內的任何檔案**，也**嚴禁執行 `git commit`、`git reset` 或任何改變程式碼工作區狀態的寫入操作**。
-2. **只產出客觀報告（存至個人工作區 `審核/`），不自動退回重派（Human Decides）**：
-   - 審核員**只負責產出 400 字以內的「一頁式極簡審查包」**，可寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並回傳給工頭（或由工頭收到後寫入該路徑並呈現給使用者）。
-   - **嚴禁自行觸發重派或要求實作 AI 立刻重改**。因為邊界認定問題（例如某項改動究竟是 Scope Creep 還是合理的順手防呆、某個壞味道是否值得現在重構）必須由**人類架構師**看了審查包後最終拍板裁決。
+2. **雙層漸進式審查報告（400 字對話窗摘要 + 不限字數完整明細檔）**：
+   - 為了兼顧「降低人類掃描成本」與「不因字數限制犧牲審查品質（不遺漏大型任務的多項問題）」，審查報告分為兩層：
+     - **第一層（貼於對話窗的「一頁式極簡審查包 / 摘要」）**：維持 **400 字以內**，供人類在 15 秒內掌握總評燈號、三軸結論與關鍵裁決項。
+     - **第二層（寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 的完整審查文件）**：包含**上半部（400 字內一頁式極簡審查摘要）**與**下半部（不限字數的「詳細問題清單 Detailed Findings」，逐項列出嚴重程度、檔案位置、行號、問題描述與修改建議）**。
+3. **只產出客觀報告，不自動退回重派（Human Decides）**：
+   - **嚴禁自行觸發重派或要求實作 AI 立刻重改**。邊界認定問題（例如某項改動究竟是 Scope Creep 還是合理的順手防呆、某個壞味道是否值得現在重構）必須由**人類架構師**看了審查摘要與明細後最終拍板裁決。
 
 ---
 
@@ -43,13 +46,13 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 
 ## Step 2：執行三軸快篩（3-Axis Triage Check）
 
-針對 `git diff <BaseBranch>...HEAD` 的實際變更內容，依序執行以下三個維度的快篩：
+針對 `git diff <BaseBranch>...HEAD` 的實際變更內容，依序執行以下三個維度的快篩（大型任務請完整找出所有問題，不得因摘要字數限制而減少檢查深度或省略問題數量）：
 
 ### 軸 1：規格達成度（Spec Axis）
 核對 `specs/YYYY-MM-DD-<摘要>-*.md` 的每一項要求：
 - **有無漏做（Missing Requirements）**：`Implementation Decisions` 與 `Testing Decisions` 列出的必測行為是否皆已實作並有對應的 Seam 測試覆蓋？
 - **有無做錯（Incorrect Behavior）**：實作邏輯、指令參數或邊界處理是否與 Spec 規定相悖？
-- **有無超出規格範圍（Scope Creep）**：是否夾帶了屬於 `Out of Scope` 或未經要求的額外功能変更？（若有，客觀標出檔案與行號供人類裁決）。
+- **有無超出規格範圍（Scope Creep）**：是否夾帶了屬於 `Out of Scope` 或未經要求的額外功能變更？（若有，客觀標出檔案與行號供人類裁決）。
 
 ### 軸 2：專案鐵則與壞味道（Iron Rules & Smells Axis）
 核對 `.opencode/skills/rb-iron-rules/SKILL.md`、`doc/arch/` 與 [`smells.md`](smells.md)：
@@ -66,33 +69,57 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 
 ---
 
-## Step 3：產出 400 字以內「一頁式極簡審查包」並交還（不自動觸發重派）
+## Step 3：產出雙層審查報告（400 字極簡摘要 + 詳細問題清單）並交還（不自動觸發重派）
 
-將三軸快篩結果濃縮為 **400 字以內** 的「一頁式極簡審查包」（讓使用者能在 15 秒內掃描完畢並做出決策），格式如下：
+將審查結果寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`。該文件採用**雙層結構（Part 1 極簡摘要 + Part 2 詳細問題清單）**：
 
 ```markdown
-## 📋 一頁式極簡審查包（`rb-code-review`）
+# 獨立唯讀三軸審查報告：YYYY-MM-DD-<摘要>
+
+## 📋 Part 1：一頁式極簡審查包（400 字內摘要 — 同步貼於對話窗）
 
 - **比較基準**：`<BaseBranch>...HEAD`（共 N 個 Commits，測試狀態：全綠通過 / 異常）
 - **總評建議燈號**：🟢 綠燈（建議直接合併） / 🟡 黃燈（有非阻斷建議，由人類裁決是否微調） / 🔴 紅燈（發現明確缺失或風險，建議人類確認後指示修正）
+- **完整報告路徑**：`<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`
 
 ### 1. 規格達成度（Spec Axis）
-- [簡述是否100%符合 specs/、有無漏做或疑似 Scope Creep 之檔案位置]
+- [一句話總結是否符合 specs/、有無漏做或 Scope Creep，並標註對應的 Finding 編號如 #1]
 
 ### 2. 專案鐵則與壞味道（Iron Rules & Smells Axis）
-- [簡述鐵則與 doc/arch/ 同步狀態；若有 Fowler 壞味道，標註檔案與 smells.md 對應名稱，無則寫「無顯著壞味道」]
+- [一句話總結鐵則與 doc/arch/ 同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]
 
 ### 3. 資安與致命風險（Security & Crash Axis）
-- [簡述有無寫死機密、未驗權限、Injection/XSS 或 Crash 風險，無則寫「無資安與崩潰風險」]
+- [一句話總結有無機密外洩、未驗權限、Injection/XSS 或 Crash 風險，無則寫「無資安與崩潰風險」]
 
-### 💡 供人類裁決之建議事項（Human Decision Items）
-- [最多列 1~3 點最關鍵的具體檔案/位置建議；若全綠則寫「無，可隨時下達『合併回主分支』口令」]
+### 💡 供人類裁決之關鍵事項摘要（Human Decision Summary）
+- [最多列 1~3 點最關鍵裁決項的精簡標題與 Finding 編號；若全綠則寫「無，可隨時下達『合併回主分支』口令」]
+
+---
+
+## 🔍 Part 2：詳細問題清單（Detailed Findings — 不限字數，完整記錄所有問題）
+
+> 若總評為 🟢 全綠且零問題，本區僅需填寫「本次審查無發現具體問題明細。」
+> 若發現任何問題（無論有幾項，不因摘要字數限制而刪減），請依編號 `#1`, `#2`, `#3`... 完整列出，每項必填以下 4 個欄位，方便人類或後續 `rb-quick` 直接定位修補：
+
+### Finding #1：[<問題簡短標題>]
+- **嚴重程度與維度**：`🔴 Critical（阻斷必改）` | `🟡 Warning（建議修改）` | `🔵 Nit（風格/微調）` — 維度：`Spec` / `Iron Rules & Smells (<smells.md 名稱>)` / `Security & Crash`
+- **檔案位置與行號**：`<相對檔案路徑>:<起始行號>-<結束行號>`（例如 `src/auth/login.ts:42-58`）
+- **問題具體描述**：[清楚說明該處程式碼為何與規格落差、違反哪條鐵則/壞味道，或存在何種邊界/資安風險]
+- **具體修改建議**：[給出明確可執行的修改方向或應補齊的測試案例]
+
+### Finding #2：[<問題簡短標題>]
+- **嚴重程度與維度**：...
+- **檔案位置與行號**：...
+- **問題具體描述**：...
+- **具體修改建議**：...
 ```
 
 ### 回報與收尾動作
-- **審查包落地存檔（個人工作區 `審核/`）**：
-  - 將上述 **400 字以內的一頁式極簡審查包** 寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（不會影響程式碼專案的 `git status`）。
-- 若當前為工頭透過 `orca orchestration worker-start` 啟動的獨立審核員 Worker Session：
-  - 將審查包寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 並同時在 `orca orchestration send --type worker_done --outcome succeeded` 的訊息內回傳給派工工頭，由工頭確認該審查包已存於 `審核/`、貼在對話窗並將看板設為 `in-review --unread` 交由人類裁決（**不自動退回重派**）。
+1. **完整雙層報告落地存檔（個人工作區 `審核/`）**：
+   - 將包含 **Part 1（400 字內極簡審查包摘要）** 與 **Part 2（不限字數詳細問題清單）** 的完整 Markdown 寫入個人工作區的 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（不會影響程式碼專案的 `git status`）。
+2. **對話窗呈現（僅貼出 400 字內 Part 1 摘要）**：
+   - 若當前為工頭透過 `orca orchestration worker-start` 啟動的獨立審核員 Worker Session：
+     - 先將完整雙層報告寫入 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，接著在 `orca orchestration send --type worker_done --outcome succeeded` 的訊息中回傳 **Part 1（400 字內一頁式極簡審查包摘要）** 與完整檔案路徑給派工工頭。
+     - 由工頭在對話窗貼出 **400 字內的 Part 1 極簡審查摘要**（並提示詳細問題位置與行號已存於 `審核/YYYY-MM-DD-<摘要>-review.md`），將看板設為 `in-review --unread` 交由人類裁決（**不自動退回重派**）。
 
-- **完成條件（Completion Criterion）**：已產出 **400 字以內**、包含三軸快篩結果與總評燈號的「一頁式極簡審查包」並存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，確認程式碼專案工作區零檔案被審核員修改（`git status --porcelain` 為空），並已將審查包回傳交由人類最終裁決（未自動觸發重派）。
+- **完成條件（Completion Criterion）**：已將包含「Part 1：400 字以內一頁式極簡審查包（摘要）」與「Part 2：詳細問題清單（含檔案位置、行號、嚴重程度與具體建議）」的完整報告存於 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，確認程式碼專案工作區零檔案被審核員修改（`git status --porcelain` 為空），並已將 400 字內摘要回傳交由人類最終裁決（未自動觸發重派）。

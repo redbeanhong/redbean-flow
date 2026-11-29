@@ -1,5 +1,6 @@
 # 專案個人工作區規範與 Orca 多代理開發 SOP
 
+> 📌 **WorkFlow Template Version**: `redbean-flow v1.0.0` (Compatible with `Orca >= 1.4.271`)
 > 本檔案為此專案（`<ProjectName>`）的個人工作區規範。AI 在處理本專案時，請優先遵守本檔案之設定（若有針對本專案客製化調整模型、分支或資料夾，以本檔為準）。
 
 ---
@@ -41,7 +42,7 @@
      - **來源基準分支 (`Base Branch`)**（未特別指定時為當前討論基地所在分支，如 `master` 或 `rel/2.0/master`）
      - 任務重點摘要與驗收條件（Completion Criteria）
      - 與其他待派工任務的先後相依性（可平行同時開發 / 需等待哪個子單先完成）
-5. **審核 (`審核/`)**：存放最終唯讀三軸總審核（`rb-code-review`）產出的 400 字以內「一頁式極簡審查包」（`審核/YYYY-MM-DD-<摘要>-review.md`）。待人類驗收無誤並執行口令「合併回主分支」（`rb-merge`）完成合併時，自動移至 `審核/結束/`；若任務作廢則移至 `審核/廢棄/`。
+5. **審核 (`審核/`)**：存放最終唯讀三軸總審核（`rb-code-review`）產出的雙層審查報告（`審核/YYYY-MM-DD-<摘要>-review.md`，含上半部 400 字內「一頁式極簡審查包摘要」與下半部不限字數的「詳細問題清單 Detailed Findings：檔案位置、行號、嚴重程度、修改建議」）。待人類驗收無誤並執行口令「合併回主分支」（`rb-merge`）完成合併時，自動移至 `審核/結束/`；若任務作廢則移至 `審核/廢棄/`。
 
 ---
 
@@ -115,9 +116,9 @@
    - **3 次 / 2 次熔斷機制**：實作 AI 在單一子單若連續 3 次測試失敗須停手回報；工頭驗收退回重派最多 **2 次**，若達 2 次仍失敗則停止派工，執行 `orca worktree set --worktree current --workspace-status needs-you --unread` 請人類裁決。
 5. **工頭統一執行藍圖同步（`rb-arch-update`）**：
    - 當所有子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭親自檢查並同步更新 `doc/arch/` 藍圖**並 Commit。
-6. **另開獨立審核員 AI 產出 400 字審查包（`rb-code-review`，存至 `審核/` 且不自動退回重派）**：
-   - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出 400 字以內的極簡審查包（審核員嚴禁改程式碼 Repo）。
-   - **審查包存檔與由人類決定是否重派**：工頭被喚醒並取得審查包後，將審查包存至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`（若審核員尚未寫入該檔則由工頭寫入），**不自動退回重派**，直接將審查包貼在對話窗，並將看板更新為 `In review` 通知使用者測試與裁決：
+6. **另開獨立審核員 AI 產出雙層審查報告（`rb-code-review`，完整明細存至 `審核/`、對話窗貼 400 字摘要，且不自動退回重派）**：
+   - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出雙層審查報告（審核員嚴禁改程式碼 Repo）。
+   - **完整報告存檔、對話窗貼 400 字摘要，並由人類決定是否重派**：工頭被喚醒並取得審查結果後，確認完整報告（上半部 400 字內極簡摘要 + 下半部詳細問題清單：檔案位置、行號、嚴重程度、修改建議）已存至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，**不自動退回重派**，直接在對話窗貼出 400 字內的極簡審查摘要，並將看板更新為 `In review` 通知使用者測試與裁決：
      ```bash
      orca worktree set --worktree current --workspace-status in-review --unread
      ```

@@ -60,8 +60,15 @@ function Test-SkillYamlAndCompletion {
     return $content
 }
 
-Write-Host "=== 1. Validate Core Project Pillars ===" -ForegroundColor Cyan
-Test-FileNonEmpty -RelativePath "README.md" | Out-Null
+Write-Host "=== 1. Validate Core Project Pillars & Version Metadata ===" -ForegroundColor Cyan
+$readmeContent = Test-FileNonEmpty -RelativePath "README.md"
+$versionContent = Test-FileNonEmpty -RelativePath "VERSION"
+if ($null -ne $versionContent) {
+    Assert-True ($versionContent -match 'redbean-flow:\s*v\d+\.\d+\.\d+' -and $versionContent -match 'orca-compatibility:\s*>=\d+\.\d+\.\d+') "VERSION records redbean-flow semantic version and Orca compatibility baseline"
+}
+if ($null -ne $readmeContent) {
+    Assert-True ($readmeContent -match 'Quick Start' -and $readmeContent -match 'Orca >=') "README.md includes Quick Start section and Orca version compatibility"
+}
 Test-FileNonEmpty -RelativePath "doc/arch/README.md" | Out-Null
 Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep") -PathType Leaf) "doc/arch/adr/.gitkeep exists"
 Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
@@ -204,13 +211,14 @@ if ($null -ne $archUpdateContent) {
     Assert-True ($archUpdateContent -match 'doc/arch/' -and $archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md covers syncing doc/arch/ and explicit '$kwNoArchUpdate' statement when unchanged"
 }
 
-# 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E)
+# 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E), 詳細問題清單 (\u8A73\u7D30\u554F\u984C\u6E05\u55AE)
 $kwNoAutoRedispatch = [regex]::Unescape("\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E")
+$kwDetailedFindings = [regex]::Unescape("\u8A73\u7D30\u554F\u984C\u6E05\u55AE")
 $reviewContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-code-review/SKILL.md"
 if ($null -ne $reviewContent) {
     Assert-True ($reviewContent -match 'Read-Only' -or $reviewContent -match [regex]::Escape([regex]::Unescape("\u552F\u8B80"))) "skills/rb-code-review/SKILL.md enforces strictly Read-Only behavior"
     Assert-True ($reviewContent -match 'Spec Axis' -and $reviewContent -match 'Smells Axis' -and $reviewContent -match 'Security') "skills/rb-code-review/SKILL.md covers 3-axis triage check (Spec, Iron Rules & Smells, Security & Crash)"
-    Assert-True ($reviewContent -match '400' -and $reviewContent -match 'smells\.md' -and $reviewContent -match [regex]::Escape($kwNoAutoRedispatch)) "skills/rb-code-review/SKILL.md covers <400-word review package, link to smells.md, and no auto-redispatch ($kwNoAutoRedispatch)"
+    Assert-True ($reviewContent -match '400' -and $reviewContent -match 'smells\.md' -and $reviewContent -match [regex]::Escape($kwNoAutoRedispatch) -and $reviewContent -match [regex]::Escape($kwDetailedFindings)) "skills/rb-code-review/SKILL.md covers two-tier review report (<400-word summary + Detailed Findings '$kwDetailedFindings'), link to smells.md, and no auto-redispatch ($kwNoAutoRedispatch)"
 }
 
 $smellsContent = Test-FileNonEmpty -RelativePath "skills/rb-code-review/smells.md"

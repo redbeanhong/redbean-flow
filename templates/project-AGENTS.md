@@ -1,5 +1,6 @@
 # 專案 AI 協作與 `redbean-flow` 引導規範
 
+> 📌 **WorkFlow Template Version**: `redbean-flow v1.0.0` (Compatible with `Orca >= 1.4.271`)
 > 本專案採用 `redbean-flow`（Orca 多代理工作流與四大支柱規範）。任何 AI Agent 在進行需求討論、草稿、拷問、產出 Spec、派工實作或收尾前，請優先讀取並遵守以下指引。
 
 ---

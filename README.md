@@ -1,6 +1,14 @@
 # redbean-flow：Orca 多代理工作流與跨 Agent 技能包
 
-`redbean-flow` 是一套深度整合 **Orca 多代理 IDE** 調度能力、同時相容主流 Coding Agent（OpenCode、Claude Code、Codex、Cursor 等）的標準化開發工作流與技能包（統一前綴 `rb-`）。
+> 📌 **Version**: `v1.0.0` | **Orca Compatibility**: `Orca >= 1.4.271` | **License**: MIT
+
+一套建立於 **Orca 多代理調度平台**之上的 AI 軟體工程工作流 Plugin。
+
+透過標準化 Skills 與多 Agent 協作機制，將**需求分析、規格確認、任務拆解、測試驅動實作、獨立審查與 Git 整合**串接成完整的開發生命週期。
+
+`redbean-flow` 專注於定義**「如何與 AI 協作開發軟體」**，Orca 則負責**「如何調度與管理不同的 Coding Agent」**。
+
+讓工程師保有決策權，同時將可重複的工程流程交由 AI 協作執行。
 
 ---
 
@@ -12,7 +20,7 @@
 2. **公私分流與平價高速模型（Flash）最佳化**：
    - 將「人類與架構師 AI 的前期思考過程（個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc`）」與「團隊 Repo 的正式規格與架構（`specs/`、`doc/arch/`）」徹底分流。
    - 同時支援 **模式 A（團隊共享模式）** 與 **模式 B（`.git/info/exclude` 本地隱身模式，不污染公司遠端 Git）**。
-   - 針對平價高速模型（如 `deepseek-v4.1-flash`）最佳化垂直切片拆單粒度（`-a`、`-b`）、3 次連續失敗熔斷機制，以及「球員 / 裁判分離」的獨立唯讀審查包。
+   - 針對平價高速模型（如 `deepseek-v4.1-flash`）最佳化垂直切片拆單粒度（`-a`、`-b`）、3 次連續失敗熔斷機制，以及「球員 / 裁判分離」的獨立唯讀雙層審查報告。
 3. **四大專案支柱**：
    - **鐵則（Iron Rules）** ➔ **【怎麼寫】**（開發規範、禁忌、自動化測試指令）
    - **藍圖（Architecture）** ➔ **【目前怎樣】**（模組現況快查表、ADR 架構決策）
@@ -24,7 +32,30 @@
 
 ---
 
-## 整體工作流 Mermaid 流程圖
+## 🚀 快速安裝與啟動（Quick Start）
+
+### 環境需求
+- **Orca 多代理調度平台**：`Orca >= 1.4.271`（可透過 `orca --version` 確認）
+- **支援的 Coding Agent**：OpenCode、Claude Code、Codex、Cursor 等
+
+### 安裝與初始化步驟
+1. **Clone 本專案**：
+   ```powershell
+   git clone https://github.com/redbeanhong/redbean-flow.git
+   cd redbean-flow
+   ```
+2. **執行全域工作站初始化（首次設定電腦時執行一次）**：
+   在 AI Agent 對話中載入或指向 `skills/rb-root-init/SKILL.md`（或對 AI 說「執行 `rb-root-init`」），依引導完成個人工作區 `<WorkspaceRoot>` 與跨 Agent 全域技能目錄連結（Junction / Symlink）設定。
+3. **將任意專案接入工作流**：
+   切換至目標程式碼專案目錄，對 AI 說「執行 `rb-project-init`」，即可自動選擇 **模式 A（團隊共享）** 或 **模式 B（本地隱身）** 完成初始化。
+4. **執行本專案結構與技能契約自動化測試**：
+   ```powershell
+   powershell -NoProfile -File ./tests/validate-skills.ps1
+   ```
+
+---
+
+## 🗺️ 整體工作流 Mermaid 流程圖
 
 ```mermaid
 flowchart TD
@@ -37,7 +68,7 @@ flowchart TD
     end
 
     subgraph 快速通道_小修與微調 ["⚡ 快速通道 rb-quick (免拷問 / 免正式拆單)"]
-        U -->|"單一小微調 / In-Review 修補"| Q["rb-quick 快速實作<br/>(直接依口述或已確認草稿修改)"]
+        U -->|"單一小微調 / In-Review 修補"| Q["rb-quick 快速實作<br/>(直接依口述、已確認草稿或 review.md 行號修改)"]
         DA -- "草稿確認，走快速通道" --> Q
     end
 
@@ -53,9 +84,9 @@ flowchart TD
         M --> W["4a. 實作 AI (rb-tdd)<br/>依序開發子單 -a, -b (僅在約定 Seams 寫測試)<br/>單一子單連敗 3 次熔斷；工頭退回 2 次設 needs-you"]
         W --> ARCH["4b. 工頭執行藍圖同步 (rb-arch-update)<br/>檢查並更新 doc/arch/ 藍圖"]
         Q --> ARCH
-        ARCH --> AUDIT["4c. 另開獨立審核員 AI (rb-code-review)<br/>對 git diff BaseBranch...HEAD 唯讀三軸快篩:<br/>1. 規格 (Spec) 2. 鐵則與壞味道 (smells.md) 3. 資安風險<br/>產出 400 字內極簡審查包 (不自動退回重派)"]
-        AUDIT --> REV["貼出審查包，更新看板為 in-review 由人類裁決"]
-        REV -- "人類決定微調" --> Q
+        ARCH --> AUDIT["4c. 另開獨立審核員 AI (rb-code-review)<br/>對 git diff BaseBranch...HEAD 唯讀三軸快篩:<br/>1. 規格 (Spec) 2. 鐵則與壞味道 (smells.md) 3. 資安風險<br/>產出雙層審查報告 (400字極簡摘要 + 詳細問題清單)<br/>不自動退回重派"]
+        AUDIT --> REV["對話窗貼出 400 字摘要 & 完整明細存於 審核/review.md<br/>更新看板為 in-review 由人類裁決"]
+        REV -- "人類決定依 review.md 明細微調" --> Q
         REV -- "人類驗收通過: 合併" --> MERGE["5. rb-merge (合併回基準分支)<br/>任務 Worktree 先 merge 最新 Base + 解衝突 + 跑測試<br/>➔ Base Worktree 執行 git merge --no-ff 任務分支<br/>(設為 completed，絕不自動 git push)"]
         MERGE -- "人類 push 後下令收掉工作區" --> CLEAN["6. rb-cleanup (收掉工作區)<br/>防呆檢查已合併且乾淨 ➔ 切回主 Repo ➔ orca worktree rm --delete-branch"]
     end
@@ -70,7 +101,7 @@ flowchart TD
 | **需求草稿 (Draft)** | 初步方案、30 秒心智圖、Mermaid 流程圖 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/草稿/` | `YYYY-MM-DD-<摘要>.md` |
 | **拷問紀錄 (Grill)** | 邊界條件、例外處理、批次多輪 QA 問答過程 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/拷問/` | `YYYY-MM-DD-<摘要>.md` |
 | **待派工交接 (Handoff)** | 對應 Spec 路徑、來源基準分支 (Base Branch)、相依性 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` | `YYYY-MM-DD-<摘要>-a.md` |
-| **總審審查包 (Review)** | 獨立審核員 400 字三軸快篩報告（合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
+| **總審審查報告 (Review)** | 獨立審核員雙層報告（上半部 400 字三軸摘要 + 下半部詳細問題清單，合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
 | **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md` | `SKILL.md` |
 | **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/` 與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
 | **3. 程式碼 (Code)** | **【實際是怎樣】** 唯一事實準則 (Single Source of Truth) | **團隊 Repo** 專案程式碼目錄 | 依專案語言規範 |
@@ -87,7 +118,7 @@ flowchart TD
 | **1. 架構師 (Architect)** | 主 Repo / 討論基地：`rb-draft`、`rb-grill`、`rb-to-spec` | 使用者當前開啟的對話 Session（如 `opencode` 或 `claude`） | 任意主力推理模型（Claude Opus / Sonnet、GPT-5.4、Gemini Pro） |
 | **2. 派工工頭 (Coordinator)** | 新 Worktree 控場：`rb-implement`、`rb-arch-update`、`rb-merge`、`rb-cleanup` | `--agent opencode --model opencode-go/gemini-4-argon` | `--agent claude --model claude-sonnet-4-6` |
 | **3. 實作工程師 (Worker)** | 寫程式與測試：`rb-tdd`（單一子單連敗 3 次熔斷回報） | `--agent opencode --model opencode-go/deepseek-v4.1-flash` | `--agent codex` 或其他高性價比 Coding 模型 |
-| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（產出 400 字審查包，交人類裁決） | **一律另開獨立 Worker Session**（`--agent opencode --model opencode-go/gemini-4-argon`） | 指定高階模型獨立唯讀審查 Diff 與測試結果 |
+| **4. 獨立審核員 (Reviewer)** | 最終唯讀總審：`rb-code-review`（對話窗貼 400 字摘要，`審核/` 存完整問題明細交人類裁決） | **一律另開獨立 Worker Session**（`--agent opencode --model opencode-go/gemini-4-argon`） | 指定高階模型獨立唯讀審查 Diff 與測試結果 |
 
 ---
 
@@ -103,35 +134,16 @@ flowchart TD
 | **`rb-implement`** | 4. 工頭派工編排 | 建立新 Worktree 並 Commit Specs；啟動工頭依序派發子單給實作 AI（嚴守 Orca 事件喚醒鐵律）；工頭驗收退回 2 次失敗即設 `needs-you` 熔斷。 |
 | **`rb-tdd`** | 4a. 紅綠燈實作 | 實作 AI 僅在約定 Seams 採垂直切片（Red ➔ Green）寫測試與實作；禁止三大測試反模式；單一子單連續 3 次測試失敗即熔斷回報。 |
 | **`rb-arch-update`** | 4b. 架構藍圖同步 | 所有子單完成後由工頭統一檢查 `git diff <BaseBranch>...HEAD`，同步更新 `doc/arch/` 藍圖並 Commit。 |
-| **`rb-code-review`** | 4c. 獨立唯讀總審 | 另開獨立審核員 Session，針對 `git diff <BaseBranch>...HEAD` 與 `smells.md`（Fowler 12 項壞味道基線）做唯讀三軸快篩，產出 400 字內審查包交人類裁決（不自動退回重派）。 |
-| **`rb-quick`** | ⚡ 快速微調通道 | 支援草稿直通車、In-Review 微調、日常小修三種入口；免拷問與免拆單，強制綁定「鐵則 + 自動化測試全綠 + 藍圖同步」三守門員。 |
+| **`rb-code-review`** | 4c. 獨立唯讀總審 | 另開獨立審核員 Session，針對 `git diff <BaseBranch>...HEAD` 與 `smells.md`（Fowler 12 項壞味道基線）做唯讀三軸快篩；**對話窗維持 400 字內極簡摘要，完整詳細問題清單（含嚴重度、檔案位置、行號、建議）寫入 `審核/YYYY-MM-DD-<摘要>-review.md`**，交人類裁決（不自動退回重派）。 |
+| **`rb-quick`** | ⚡ 快速微調通道 | 支援草稿直通車、In-Review 微調（可對照 `review.md` 行號精準修補）、日常小修三種入口；免拷問與免拆單，強制綁定「鐵則 + 自動化測試全綠 + 藍圖同步」三守門員。 |
 | **`rb-merge`** | 5. 合併回基準分支 | 先在任務 Worktree merge 最新 `<BaseBranch>` 並依五步法解衝突與重跑測試；再到 `<BaseBranch>` 執行 `git merge --no-ff <TaskBranch>`；絕不自動 `git push`。 |
 | **`rb-cleanup`** | 6. 收掉工作區 | 硬性防呆檢查已合併且工作區乾淨；先 `Set-Location "<MainRepoPath>"` 避開 Windows 資料夾佔用鎖定，再執行 `orca worktree rm --delete-branch`。 |
 
 ---
 
-## 四、快速安裝與驗證
-
-1. **Clone 本專案**：
-   ```powershell
-   git clone https://github.com/redbeanhong/redbean-flow.git
-   cd redbean-flow
-   ```
-2. **執行全域工作站初始化**：
-   在 AI Agent 對話中載入或指向 `skills/rb-root-init/SKILL.md`，依引導完成 `<WorkspaceRoot>` 與全域技能目錄連結設定。
-3. **在任意專案執行初始化**：
-   切換至目標專案目錄，對 AI 說「執行 `rb-project-init`」。
-4. **執行本專案結構與技能契約自動化測試**：
-   ```powershell
-   powershell -NoProfile -File ./tests/validate-skills.ps1
-   ```
-
----
-
-## 五、授權與致謝 (License & Credits)
+## 四、授權與致謝 (License & Credits)
 
 本專案採用 [MIT License](./LICENSE) 開源授權。
 
 - **靈感與改寫來源**：本專案中部分技能（如 `rb-grill`、`rb-to-spec`、`rb-tdd`、`rb-code-review`、`rb-merge` 等）之設計概念與流程框架，參考並改寫自 [Matt Pocock](https://github.com/mattpocock) 的開源專案 [`mattpocock/skills`](https://github.com/mattpocock/skills)（MIT License）。
 - **本專案改造範圍**：針對 **Orca 多代理 IDE 調度**、**公私工作區分流**、**平價高速模型（Flash）拆單與熔斷機制** 進行架構重組，並以繁體中文重新設計所有技能指令與自動化測試。
-

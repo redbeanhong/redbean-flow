@@ -21,7 +21,8 @@
 ```text
 redbean-flow/
 ├── LICENSE                                # MIT 開源授權條款 (含原作者 Matt Pocock 版權聲明)
-├── README.md                              # 開源/團隊安裝與雙軌開發工作流總覽
+├── VERSION                                # redbean-flow 自身版本號 (v1.0.0) 與 Orca 相容基準版本紀錄
+├── README.md                              # 開源/團隊安裝、快速啟動與雙軌開發工作流總覽
 ├── .opencode/
 │   └── skills/
 │       └── rb-iron-rules/
@@ -52,7 +53,7 @@ redbean-flow/
 │   ├── rb-implement/SKILL.md              # [階段4] 工頭派工編排、事件喚醒鐵律與 2 次退回熔斷
 │   ├── rb-tdd/SKILL.md                    # [階段4a] 實作 AI 紅綠燈開發 (僅測約定 Seams + 3 次失敗熔斷)
 │   ├── rb-arch-update/SKILL.md            # [階段4b] 架構藍圖同步更新
-│   ├── rb-code-review/                    # [階段4c] 獨立唯讀審核員 (三軸快篩 + 400 字審查包交人類裁決)
+│   ├── rb-code-review/                    # [階段4c] 獨立唯讀審核員 (三軸快篩 + 雙層審查報告: 400字摘要 & 完整問題明細)
 │   │   ├── SKILL.md
 │   │   └── smells.md                      # Fowler 12 項程式碼壞味道基線 (漸進式揭露附檔)
 │   ├── rb-quick/SKILL.md                  # [快速通道] 三種輕量入口 + 強制收尾三守門員
@@ -83,7 +84,7 @@ redbean-flow/
 - **職責**：涵蓋雙軌開發工作流的所有階段（階段 0 初始化、階段 1~3 思考拆單、階段 4 多代理派工與 TDD 審核、快速微調通道、階段 5~6 合併與收尾）。
 - **核心契約**：
   - 每支 `SKILL.md` 皆具備合法 YAML Frontmatter（`name`、`description`）與每個步驟明確的 **`完成條件（Completion Criterion）`**。
-  - `rb-code-review` 採用漸進式揭露（Progressive Disclosure）將 Fowler 12 項程式碼壞味道基線拆分至同目錄附檔 `smells.md`，並強制唯讀、產出 400 字內三軸審查包交由人類裁決（不自動退回重派）。
+  - `rb-code-review` 採用漸進式揭露（Progressive Disclosure）將 Fowler 12 項程式碼壞味道基線拆分至同目錄附檔 `smells.md`，並強制唯讀、產出雙層審查報告（對話窗貼 400 字內三軸摘要，`審核/YYYY-MM-DD-<摘要>-review.md` 存完整詳細問題清單含檔案位置、行號、嚴重程度與修改建議）交由人類裁決（不自動退回重派）。
   - `rb-implement` 強制遵守 **Orca 事件喚醒鐵律**（啟動 Worker 後立刻結束回合，禁止輪詢/sleep）與 **3 次 / 2 次失敗熔斷機制**。
 
 ### 4. 自動化驗證模組（`tests/validate-skills.ps1`）
