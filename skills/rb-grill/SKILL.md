@@ -3,6 +3,22 @@ name: rb-grill
 description: 當需求草稿已確認、進入標準開發通道階段 2 時使用。以實際程式碼為唯一事實準則（Single Source of Truth），在 <WorkspaceRoot>/<ProjectName>_Doc/拷問/YYYY-MM-DD-<摘要>.md 進行批次多輪邊界拷問（Round 1, Round 2...），於題號 Q1. 前方放置大綱狀態燈號（❓、✅、🔄、⏭️），並為每題附上 AI 查證程式碼後的推薦方案。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-grill`：批次多輪邊界拷問與大綱燈號技能（階段 2）
 
 本技能吸收高強度需求審問精神，改採**檔案式批次多輪問答（Batch Multi-Round Grilling）**與**編輯器大綱視覺化燈號**。以專案實際程式碼為唯一事實準則（Single Source of Truth），在動手寫規格與派工前，一次榨乾所有隱藏的邊界條件、架構衝突與異常處理決策。

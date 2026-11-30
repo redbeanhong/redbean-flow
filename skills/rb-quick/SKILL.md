@@ -3,6 +3,22 @@ name: rb-quick
 description: 當使用者需要進行快速小微調時使用，支援三種輕量入口（入口 A：草稿確認後喊「走快速通道」；入口 B：在 in-review 任務 Worktree 驗收測試或看過審查包後直接微調；入口 C：Master 或日常單一口述小修）。免除批次拷問（rb-grill）與正式拆單（rb-to-spec），但完工前強制綁定「收尾三守門員（Exit Gates）」（守門員 1：專案鐵則 rb-iron-rules 核對；守門員 2：自動化測試全綠；守門員 3：rb-arch-update 架構藍圖同步檢查）。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-quick`：快速微調通道與強制收尾三守門員技能
 
 本技能為 `redbean-flow` 的輕量快速通道。針對局部 UI/文案微調、單純 Bug 修復或 `in-review` 階段的驗收小調整，允許跳過繁重的「拷問（`rb-grill`）➔ 拆單（`rb-to-spec`）➔ 開新工頭（`rb-implement`）」，但**強制綁定收尾三守門員（Exit Gates）**，確保快速修改絕不犧牲品質、測試與架構藍圖一致性。
@@ -47,7 +63,7 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 在執行 `git commit` 與向使用者回報完工前，**必須依序通過以下三個守門員檢查，任一項未過皆不得宣稱完成**：
 
 ### 守門員 1：專案鐵則核對（Iron Rules Gate）
-1. 讀取專案的 `.opencode/skills/rb-iron-rules/SKILL.md`（若尚未初始化該檔則讀取 `AGENTS.md`）。
+1. 讀取 Step 0 解析出的 `<IronRules>` 鐵則檔。
 2. 逐項核對本次修改是否100%符合專案鐵則（例如：編碼規範、命名與分層慣例、範本無硬編碼個人路徑、必要防護條件等）。
 3. 若發現違反鐵則之處，立刻修正。
 
@@ -60,7 +76,7 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 2. **有影響**：立即同步更新 `doc/arch/README.md`（或對應模組藍圖文件）。
 3. **無影響**：在完工回報中明確輸出「**經檢查無需更新 `doc/arch/` 藍圖**」。
 
-- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `.opencode/skills/rb-iron-rules/SKILL.md`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
+- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
 
 ---
 

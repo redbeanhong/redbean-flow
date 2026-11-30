@@ -3,6 +3,22 @@ name: rb-draft
 description: 當開發者提出新需求、新功能想法或需要整理架構草案時使用（標準開發通道階段 1）。在個人工作區 <WorkspaceRoot>/<ProjectName>_Doc/草稿/YYYY-MM-DD-<摘要>.md 產出包含「⚡ 30 秒心智圖」與 Mermaid 流程圖的需求草稿，並於硬性確認關卡（Draft Approval Gate）等待使用者拍板後才可轉入 rb-grill 或 rb-quick。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-draft`：需求草稿與架構心智圖技能（階段 1）
 
 本技能負責將使用者口述或初步文件轉化為結構清晰的需求草稿，強制先在個人工作區建立包含「⚡ 30 秒心智圖」與 Mermaid 視覺化流程的草稿文件，並透過硬性確認關卡（Draft Approval Gate）防止 AI 在需求未定案前擅自跳入拷問或直接寫程式碼。
@@ -16,7 +32,7 @@ description: 當開發者提出新需求、新功能想法或需要整理架構�
 2. **讀取前置背景文件**：
    - 讀取個人工作區規範：`<WorkspaceRoot>/<ProjectName>_Doc/README.md`
    - 讀取專案架構藍圖：`doc/arch/README.md`（及相關子模組文件）
-   - 讀取專案開發鐵則：`.opencode/skills/rb-iron-rules/SKILL.md`
+   - 讀取專案開發鐵則：`<IronRules>`
 3. **快速盤點現有程式碼結構**：
    - 針對使用者提及的功能範圍，以唯讀方式快速檢視相關模組與目錄，確保草稿方向符合現有架構事實。
 

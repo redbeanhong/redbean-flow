@@ -3,6 +3,22 @@ name: rb-to-spec
 description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）、進入標準開發通道階段 3 時使用。自動判定並記錄「來源基準分支 (Base Branch)」，依垂直切片（Tracer-bullet vertical slices）與 Testing Seams 向使用者提案 Flash 友善拆單（-a, -b, -c），確認後產出團隊 Repo 正式規格 specs/ 與個人工作區 待派工/ 交接檔，最後將草稿與拷問檔自動歸檔至 結束/。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-to-spec`：公私分流、基準分支記錄與 Flash 友善拆單技能（階段 3）
 
 本技能吸收高品質規格轉換（`to-spec`）與公開介面測試邊界（`tdd` Seams）精神，負責將個人工作區已定案的「草稿 + 拷問」提煉為乾淨、無私人問答雜訊的正式實作規格（`specs/`），並針對平價高速實作模型（如 `deepseek-v4.1-flash`）進行垂直切片拆單（`-a`、`-b`、`-c`），同時在個人工作區 `待派工/` 記錄精確的「來源基準分支（Base Branch）」與相依順序，最後自動完成草稿與拷問檔歸檔。

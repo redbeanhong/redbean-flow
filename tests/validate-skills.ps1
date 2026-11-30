@@ -330,6 +330,98 @@ if ($missingInArch.Count -gt 0) {
     Write-Host "   -> Missing skills: $($missingInArch -join ', ')" -ForegroundColor Yellow
 }
 
+Write-Host "`n=== 7. Validate Embedded Step 0 Config Block Across 12 Skills ===" -ForegroundColor Cyan
+$step0SkillNames = @(
+    "rb-root-init",
+    "rb-project-init",
+    "rb-draft",
+    "rb-grill",
+    "rb-to-spec",
+    "rb-implement",
+    "rb-tdd",
+    "rb-arch-update",
+    "rb-code-review",
+    "rb-quick",
+    "rb-merge",
+    "rb-cleanup"
+)
+$rbStartTag = '<!-- rb-config:start -->'
+$rbEndTag = '<!-- rb-config:end -->'
+$rbBlockMap = @{}
+$rbMarkerOk = $true
+foreach ($sk in $step0SkillNames) {
+    $full = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+        $rbMarkerOk = $false
+        Write-Host "   -> Missing SKILL.md: $sk" -ForegroundColor Yellow
+        continue
+    }
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c.Length -gt 0 -and [int]$c[0] -eq 0xFEFF) { $c = $c.Substring(1) }
+    $si = $c.IndexOf($rbStartTag)
+    $ei = $c.IndexOf($rbEndTag)
+    if ($si -lt 0 -or $ei -lt 0 -or $ei -lt $si) {
+        $rbMarkerOk = $false
+        Write-Host "   -> Missing rb-config markers: $sk" -ForegroundColor Yellow
+        continue
+    }
+    $rbBlockMap[$sk] = $c.Substring($si, ($ei + $rbEndTag.Length) - $si)
+}
+Assert-True $rbMarkerOk "All 12 skills contain <!-- rb-config:start --> and <!-- rb-config:end --> markers"
+
+$rbBaselineName = $step0SkillNames[0]
+$rbBaseline = $rbBlockMap[$rbBaselineName]
+$rbInconsistent = @()
+foreach ($sk in $step0SkillNames) {
+    if (-not $rbBlockMap.ContainsKey($sk)) { continue }
+    if ($rbBlockMap[$sk] -ne $rbBaseline) { $rbInconsistent += $sk }
+}
+Assert-True ($rbMarkerOk -and $rbInconsistent.Count -eq 0) "Step 0 block content is identical across all 12 skills"
+if ($rbInconsistent.Count -gt 0) {
+    Write-Host "   -> Inconsistent skills: $($rbInconsistent -join ', ')" -ForegroundColor Yellow
+}
+
+if ($null -ne $rbBaseline) {
+    $rbKwStop = [regex]::Unescape("\u505C\u6B62")
+    $rbHasKeywords = ($rbBaseline -match 'rb-flow\.yml') -and
+                     ($rbBaseline -match 'default') -and
+                     ($rbBaseline -match 'extend') -and
+                     ($rbBaseline -match '_Global_Doc') -and
+                     ($rbBaseline -match [regex]::Escape($rbKwStop))
+    Assert-True $rbHasKeywords "Step 0 block mentions rb-flow.yml, default, extend, _Global_Doc and stop-handling keyword"
+}
+
+$implFullPath = Join-Path $repoRoot "skills/rb-implement/SKILL.md"
+$implRaw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($implFullPath))
+$rbKwConfig = [regex]::Unescape("\u914D\u7F6E")
+$implReadsReadmeRole = $implRaw -match ('README\.md[^\r\n]{0,60}' + [regex]::Escape($rbKwConfig))
+Assert-True (-not $implReadsReadmeRole) "skills/rb-implement/SKILL.md no longer reads role config from README.md"
+Assert-True (($implRaw -match '<CoordinatorAgentArgs>') -and ($implRaw -match '<WorkerAgentArgs>') -and ($implRaw -match '<ReviewerAgentArgs>')) "skills/rb-implement/SKILL.md uses CoordinatorAgentArgs, WorkerAgentArgs and ReviewerAgentArgs placeholders"
+
+$rbIronPath = '.opencode/skills/rb-iron-rules/SKILL.md'
+$rbFourSkills = @("rb-draft", "rb-tdd", "rb-quick", "rb-code-review")
+$rbIronViolations = @()
+$rbIronPlaceholderMissing = @()
+foreach ($sk in $rbFourSkills) {
+    $full = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    $si = $c.IndexOf($rbStartTag)
+    $ei = $c.IndexOf($rbEndTag)
+    if ($si -ge 0 -and $ei -ge $si) {
+        $c = $c.Substring(0, $si) + $c.Substring($ei + $rbEndTag.Length)
+    }
+    if ($c -match [regex]::Escape($rbIronPath)) { $rbIronViolations += $sk }
+    if ($c -notmatch '<IronRules>') { $rbIronPlaceholderMissing += $sk }
+}
+Assert-True ($rbIronViolations.Count -eq 0) "rb-draft/rb-tdd/rb-quick/rb-code-review use <IronRules> outside Step 0 (no hardcoded iron-rules path)"
+if ($rbIronViolations.Count -gt 0) {
+    Write-Host "   -> Hardcoded iron-rules path in: $($rbIronViolations -join ', ')" -ForegroundColor Yellow
+}
+Assert-True ($rbIronPlaceholderMissing.Count -eq 0) "rb-draft/rb-tdd/rb-quick/rb-code-review reference <IronRules> placeholder"
+if ($rbIronPlaceholderMissing.Count -gt 0) {
+    Write-Host "   -> Missing <IronRules> in: $($rbIronPlaceholderMissing -join ', ')" -ForegroundColor Yellow
+}
+
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
     exit 1
