@@ -209,14 +209,14 @@ $toSpecContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-to-spec/SK
 if ($null -ne $toSpecContent) {
     Assert-True ($toSpecContent -match [regex]::Escape($kwBaseBranch) -and $toSpecContent -match 'git branch --show-current') "skills/rb-to-spec/SKILL.md covers Base Branch ($kwBaseBranch) detection rules"
     Assert-True ($toSpecContent -match 'Seams' -and $toSpecContent -match '-a' -and $toSpecContent -match '-b') "skills/rb-to-spec/SKILL.md covers vertical tracer-bullet sub-spec splitting (-a, -b) and Testing Seams confirmation"
-    Assert-True ($toSpecContent -match 'specs/' -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public specs/ and private $kwPendingDispatch/ handoff file output"
+    Assert-True ($toSpecContent -match [regex]::Escape('<SpecDir>') -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public <SpecDir> and private $kwPendingDispatch/ handoff file output"
     Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
 }
 
 Write-Host "`n=== 5. Validate Stage 4 Multi-Agent Implementation, TDD, Arch Update & Code Review Skills ===" -ForegroundColor Cyan
 $implContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-implement/SKILL.md"
 if ($null -ne $implContent) {
-    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match 'specs/') "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs/)"
+    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match [regex]::Escape([regex]::Unescape("\u5C0D\u61C9 Spec \u8DEF\u5F91"))) "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs by handoff spec path)"
     Assert-True ($implContent -match 'worker-start' -and $implContent -match 'in-progress' -and $implContent -match 'needs-you' -and $implContent -match 'in-review') "skills/rb-implement/SKILL.md covers Step B orchestration, event-driven wake, 2-retry circuit breaker (needs-you), and in-review status"
     Assert-True ($implContent -match 'rb-arch-update' -and $implContent -match 'rb-code-review') "skills/rb-implement/SKILL.md coordinates rb-arch-update and independent rb-code-review worker session"
 }
@@ -421,6 +421,45 @@ Assert-True ($rbIronPlaceholderMissing.Count -eq 0) "rb-draft/rb-tdd/rb-quick/rb
 if ($rbIronPlaceholderMissing.Count -gt 0) {
     Write-Host "   -> Missing <IronRules> in: $($rbIronPlaceholderMissing -join ', ')" -ForegroundColor Yellow
 }
+
+Write-Host "`n=== 8. Validate Handoff-driven Spec Path Resolution ===" -ForegroundColor Cyan
+
+function Get-ContentWithoutStep0 {
+    param([string]$RelativePath)
+    $full = Join-Path $repoRoot $RelativePath
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c.Length -gt 0 -and [int]$c[0] -eq 0xFEFF) { $c = $c.Substring(1) }
+    $si = $c.IndexOf('<!-- rb-config:start -->')
+    $ei = $c.IndexOf('<!-- rb-config:end -->')
+    if ($si -ge 0 -and $ei -ge $si) {
+        $c = $c.Substring(0, $si) + $c.Substring($ei + '<!-- rb-config:end -->'.Length)
+    }
+    return $c
+}
+
+$kwSpecPath = [regex]::Unescape("\u5C0D\u61C9 Spec \u8DEF\u5F91")
+$kwSpecDir = '<SpecDir>'
+$kwDefaultBaseBranch = '<DefaultBaseBranch>'
+
+$toSpecBody = Get-ContentWithoutStep0 'skills/rb-to-spec/SKILL.md'
+Assert-True ($toSpecBody -match [regex]::Escape($kwSpecDir)) "skills/rb-to-spec/SKILL.md uses $kwSpecDir outside Step 0"
+Assert-True ($toSpecBody -match [regex]::Escape($kwDefaultBaseBranch)) "skills/rb-to-spec/SKILL.md uses $kwDefaultBaseBranch outside Step 0 (Base Branch fallback)"
+Assert-True ($toSpecBody -match [regex]::Escape($kwSpecPath)) "skills/rb-to-spec/SKILL.md handoff template contains '$kwSpecPath'"
+
+$downstreamSkills = @("rb-implement", "rb-tdd", "rb-code-review", "rb-merge", "rb-quick")
+$hardcodedSpecHits = @()
+foreach ($sk in $downstreamSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match [regex]::Escape('specs/YYYY-MM-DD')) { $hardcodedSpecHits += "$sk contains hardcoded specs/YYYY-MM-DD path" }
+    if ($body -match [regex]::Escape('git add specs/')) { $hardcodedSpecHits += "$sk contains 'git add specs/'" }
+}
+Assert-True ($hardcodedSpecHits.Count -eq 0) "Downstream skills (rb-implement, rb-tdd, rb-code-review, rb-merge, rb-quick) no longer hardcode specs/YYYY-MM-DD paths or 'git add specs/' outside Step 0"
+if ($hardcodedSpecHits.Count -gt 0) {
+    $hardcodedSpecHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$implBody = Get-ContentWithoutStep0 'skills/rb-implement/SKILL.md'
+Assert-True ($implBody -match [regex]::Escape($kwSpecPath)) "skills/rb-implement/SKILL.md moves and commits specs by handoff '$kwSpecPath'"
 
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
