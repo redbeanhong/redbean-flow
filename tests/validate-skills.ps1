@@ -74,12 +74,34 @@ Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep"
 Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
 
 Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
-$tplDocName = [regex]::Unescape("_\u6A21\u677F_Doc")
+# 舊範本目錄名稱 _模板_Doc (\u6A21\u677F) 應已移除
+$oldTplName = [regex]::Unescape("_\u6A21\u677F_Doc")
+$oldTplDir = Join-Path $repoRoot "templates/$oldTplName"
+Assert-True (-not (Test-Path -LiteralPath $oldTplDir)) "templates/$oldTplName directory does not exist"
 
-$tplReadmeContent = Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md"
-if ($null -ne $tplReadmeContent) {
-    Assert-True ($tplReadmeContent -match 'rb-implement' -and $tplReadmeContent -match 'rb-merge' -and $tplReadmeContent -match 'rb-cleanup' -and $tplReadmeContent -match '--no-ff' -and $tplReadmeContent -match 'orca worktree rm') "templates/$tplDocName/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+$globalReadme = Test-FileNonEmpty -RelativePath "templates/_Global_Doc/README.md"
+$globalFlow = Test-FileNonEmpty -RelativePath "templates/_Global_Doc/rb-flow.yml"
+$projectReadme = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/README.md"
+$projectFlow = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/rb-flow.yml"
+
+if ($null -ne $globalReadme) {
+    Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm') "templates/_Global_Doc/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
 }
+
+if ($null -ne $globalFlow) {
+    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'iron_rules:', 'spec_dir:', 'skills:')
+    $missingKeys = @()
+    foreach ($key in $requiredKeys) {
+        if ($globalFlow -notmatch ('(?m)' + [regex]::Escape($key))) {
+            $missingKeys += $key
+        }
+    }
+    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, iron_rules, spec_dir, skills)"
+    if ($missingKeys.Count -gt 0) {
+        Write-Host "   -> Missing keys: $($missingKeys -join ', ')" -ForegroundColor Yellow
+    }
+}
+
 Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
@@ -98,11 +120,14 @@ $subStatuses = @(
     [regex]::Unescape("\u5EE2\u68C4")
 )
 
-foreach ($cat in $categories) {
-    foreach ($sub in $subStatuses) {
-        $dirRel = "templates/$tplDocName/$cat/$sub"
-        $dirFull = Join-Path $repoRoot $dirRel
-        Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+$templateDocRoots = @("templates/_Global_Doc", "templates/_Project_Doc")
+foreach ($docRoot in $templateDocRoots) {
+    foreach ($cat in $categories) {
+        foreach ($sub in $subStatuses) {
+            $dirRel = "$docRoot/$cat/$sub"
+            $dirFull = Join-Path $repoRoot $dirRel
+            Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+        }
     }
 }
 
@@ -141,6 +166,8 @@ Write-Host "`n=== 3. Validate Initialization Skills (rb-root-init, rb-project-in
 $rootInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-root-init/SKILL.md"
 if ($null -ne $rootInitContent) {
     Assert-True ($rootInitContent -match 'Junction' -and $rootInitContent -match '_Global_Doc') "skills/rb-root-init/SKILL.md covers Directory Junction and _Global_Doc initialization"
+    Assert-True ($rootInitContent -match 'rb-flow\.yml') "skills/rb-root-init/SKILL.md references the rb-flow.yml configuration contract"
+    Assert-True ($rootInitContent -notmatch [regex]::Escape($oldTplName)) "skills/rb-root-init/SKILL.md no longer mentions $oldTplName"
 }
 
 $projInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-project-init/SKILL.md"
