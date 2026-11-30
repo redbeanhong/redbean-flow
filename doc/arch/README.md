@@ -21,7 +21,7 @@
 ```text
 redbean-flow/
 ├── LICENSE                                # MIT 開源授權條款 (含原作者 Matt Pocock 版權聲明)
-├── VERSION                                # redbean-flow 自身版本號 (v1.0.0) 與 Orca 相容基準版本紀錄
+├── VERSION                                # redbean-flow 自身版本號 (v2.0.0) 與 Orca 相容基準版本紀錄
 ├── README.md                              # 開源/團隊安裝、快速啟動與雙軌開發工作流總覽
 ├── .opencode/
 │   └── skills/
@@ -31,16 +31,17 @@ redbean-flow/
 │   └── arch/
 │       ├── README.md                      # 本專案架構藍圖與模組快查表
 │       └── adr/
-│           └── .gitkeep                   # 架構決策紀錄 (ADR) 存放目錄
-├── specs/                                 # 正式實作規格 (YYYY-MM-DD-<摘要>-a.md)
+│           └── 0001-全域設定繼承與專案覆蓋.md  # ADR：rb-flow.yml 全域設定繼承與專案覆蓋
+├── specs/                                 # 本 repo 自身的正式實作規格 (YYYY-MM-DD-<摘要>-a.md)；目標專案位置由 rb-flow.yml 的 spec_dir 決定
 ├── templates/                             # 供 rb-root-init / rb-project-init 複製的標準範本庫 (嚴禁硬編碼個人路徑)
-│   ├── _模板_Doc/
-│   │   ├── README.md                      # 個人工作區規範與 Orca 多代理口令 SOP 範本
-│   │   ├── 草稿/ (含 結束/ 與 廢棄/)
-│   │   ├── 拷問/ (含 結束/ 與 廢棄/)
-│   │   ├── 待派工/ (含 結束/ 與 廢棄/)
-│   │   ├── 審核/ (含 結束/ 與 廢棄/)
-│   │   └── 備註紀錄/ (含 結束/ 與 廢棄/)
+│   ├── _Global_Doc/                       # rb-root-init 建立 <WorkspaceRoot>/_Global_Doc 的範本 (全域設定 + 非 Git 工作區)
+│   │   ├── README.md                      # 通用 Orca 多代理口令 SOP (唯一一份；角色值見 rb-flow.yml)
+│   │   ├── rb-flow.yml                    # 全域設定 (schema v1，包含全部鍵)
+│   │   └── 草稿/ 拷問/ 待派工/ 審核/ 備註紀錄/ (各含 結束/ 與 廢棄/)
+│   ├── _Project_Doc/                      # rb-project-init 建立 <WorkspaceRoot>/<ProjectName>_Doc 的範本
+│   │   ├── README.md                      # 只有「本專案補充」標題，通用 SOP 指回 _Global_Doc
+│   │   ├── rb-flow.yml                    # 專案設定 (只有註解示範，只寫要覆蓋的鍵)
+│   │   └── 草稿/ 拷問/ 待派工/ 審核/ 備註紀錄/ (各含 結束/ 與 廢棄/)
 │   ├── project-AGENTS.md                  # 目標專案 AGENTS.md 範本
 │   ├── arch-README.md                     # 目標專案 doc/arch/README.md 藍圖範本
 │   └── rb-iron-rules-SKILL.md             # 目標專案 .opencode/skills/rb-iron-rules/SKILL.md 鐵則範本
@@ -72,21 +73,33 @@ redbean-flow/
 - **核心契約**：
   - 範本內嚴禁出現特定使用者的個人路徑（如 `C:\Users\abcd4`、`D:\orca\MyWorkspace`）。
   - 統一使用標準佔位符：`<WorkspaceRoot>`（個人工作站根目錄）、`<ProjectName>`（主 Repo 名稱）、`<MainRepoPath>`（主 Repo 路徑）、`<BaseBranch>`（來源基準分支）、`<TaskBranch>`（任務分支）、`<NewWorktreePath>` / `<TargetWorktreePath>`（任務 Worktree 路徑）。
+  - 全域與專案範本分開：`_Global_Doc/` 放通用 SOP 與全鍵設定，`_Project_Doc/` 只放骨架與差異設定；不再有整份複製的 `_模板_Doc`。
 
-### 2. 全域與專案初始化技能（`skills/rb-root-init`、`skills/rb-project-init`）
+### 2. 設定契約（`rb-flow.yml`，schema v1；決策見 `doc/arch/adr/0001-全域設定繼承與專案覆蓋.md`）
+- **位置**：全域 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`（全部鍵）；專案 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（只寫要覆蓋的鍵）。
+- **鍵**：`roles.coordinator|worker|reviewer`、`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills.<rb-技能>: { mode: default | extend, use: <路徑> }`。
+- **合併規則**：專案逐鍵覆蓋全域；`roles`、`skills` 以子鍵為單位覆蓋。結構維持「每支技能一行」，驗證腳本以 regex 檢查、不引入 YAML 解析模組。
+- **`extend` 語意**：`use:` 檔案的規則在每一步都要遵守、衝突時以該檔為準，但步驟順序、產出物與檔案位置一律照原技能（只能加，不能改）。
+- **技能端解析（Step 0）**：12 支 `SKILL.md` 開頭以 `<!-- rb-config:start -->`／`<!-- rb-config:end -->` 包住**逐字相同**的 Step 0 區塊，解析出 `<IronRules>`、`<SpecDir>`、`<DefaultBaseBranch>`、`<GitNamingLanguage>`、`<VcsMode>`、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>` 供後文使用。找不到全域設定、`mode` 不合法、`use:` 檔案不存在、或遇到 v1 舊格式工作區時一律停止回報，不退回 default。
+- **規格路徑傳遞**：`rb-to-spec` 把規格寫在 `<SpecDir>` 底下，交接檔「對應 Spec 路徑」記錄 repo 相對完整路徑；下游 `rb-implement`、`rb-tdd`、`rb-code-review`、`rb-merge`、`rb-quick` 一律以交接檔路徑定位規格，不自行用 `specs/` 推導。
+
+### 3. 全域與專案初始化技能（`skills/rb-root-init`、`skills/rb-project-init`）
 - **職責**：將新機器或新專案一鍵接入 `redbean-flow` 雙軌開發工作流。
 - **核心契約**：
   - **冪等保護**：任何已存在的目錄或檔案皆不得直接強制覆蓋；若檔案已存在，必須先展示 Diff 並取得使用者確認。
+  - **全域設定**：`rb-root-init` 建立 `<WorkspaceRoot>/_Global_Doc`，把確認的角色與 Commit 語言寫入其 `rb-flow.yml`。
   - **主 Repo 名稱偵測**：`rb-project-init` 一律透過 `git worktree list` 第一行（Main Worktree）取得 `<ProjectName>`，避免誤用分支 worktree 資料夾名稱。
-  - **雙模式版控支援**：模式 A 納入 Git 版控；模式 B 寫入 `.git/info/exclude` 達成跨 Worktree 本地隱身。
+  - **只寫差異**：`rb-project-init` 先問「全部跟全域，還是逐項設定」，只把和全域不同的值寫進專案 `rb-flow.yml`（`vcs_mode` 一律寫入）；`iron_rules`／`spec_dir` 被覆蓋時不建對應支柱，改檢查目標存在。
+  - **v1 → v2 遷移**：偵測到 README 含角色表卻無 `rb-flow.yml` 的舊工作區時，讀舊值、只寫差異（註解 `# v1 遷移`），展示 Diff 取得同意後才改寫 README。
+  - **雙模式版控支援**：模式 A 納入 Git 版控；模式 B 依實際 `<SpecDir>` 等值寫入 `.git/info/exclude` 達成跨 Worktree 本地隱身。
 
-### 3. 全流程 12 支核心開發技能（`skills/rb-*/`）
+### 4. 全流程 12 支核心開發技能（`skills/rb-*/`）
 - **職責**：涵蓋雙軌開發工作流的所有階段（階段 0 初始化、階段 1~3 思考拆單、階段 4 多代理派工與 TDD 審核、快速微調通道、階段 5~6 合併與收尾）。
 - **核心契約**：
   - 每支 `SKILL.md` 皆具備合法 YAML Frontmatter（`name`、`description`）與每個步驟明確的 **`完成條件（Completion Criterion）`**。
   - `rb-code-review` 採用漸進式揭露（Progressive Disclosure）將 Fowler 12 項程式碼壞味道基線拆分至同目錄附檔 `smells.md`，並強制唯讀、產出雙層審查報告（對話窗貼 400 字內三軸摘要，`審核/YYYY-MM-DD-<摘要>-review.md` 存完整詳細問題清單含檔案位置、行號、嚴重程度與修改建議）交由人類裁決（不自動退回重派）。
   - `rb-implement` 強制遵守 **Orca 事件喚醒鐵律**（啟動 Worker 後立刻結束回合，禁止輪詢/sleep）與 **3 次 / 2 次失敗熔斷機制**。
 
-### 4. 自動化驗證模組（`tests/validate-skills.ps1`）
-- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、12 支技能 YAML frontmatter、步驟完成條件（Completion Criterion）、`smells.md` 基線與無硬編碼路徑契約。
+### 5. 自動化驗證模組（`tests/validate-skills.ps1`）
+- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、12 支技能 YAML frontmatter、步驟完成條件（Completion Criterion）、`smells.md` 基線、無硬編碼路徑契約，以及 `rb-flow.yml` 鍵、12 支 Step 0 區塊逐字一致、Step 0 區塊外不再寫死鐵則／規格路徑。
 - **執行方式**：`powershell -NoProfile -File ./tests/validate-skills.ps1`（退出碼 `0` 代表全綠通過）。
