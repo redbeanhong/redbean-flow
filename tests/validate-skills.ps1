@@ -65,6 +65,7 @@ $readmeContent = Test-FileNonEmpty -RelativePath "README.md"
 $versionContent = Test-FileNonEmpty -RelativePath "VERSION"
 if ($null -ne $versionContent) {
     Assert-True ($versionContent -match 'redbean-flow:\s*v\d+\.\d+\.\d+' -and $versionContent -match 'orca-compatibility:\s*>=\d+\.\d+\.\d+') "VERSION records redbean-flow semantic version and Orca compatibility baseline"
+    Assert-True ($versionContent -match 'redbean-flow:\s*v2\.0\.0') "VERSION records redbean-flow v2.0.0"
 }
 if ($null -ne $readmeContent) {
     Assert-True ($readmeContent -match 'Quick Start' -and $readmeContent -match 'Orca >=') "README.md includes Quick Start section and Orca version compatibility"
@@ -460,6 +461,41 @@ if ($hardcodedSpecHits.Count -gt 0) {
 
 $implBody = Get-ContentWithoutStep0 'skills/rb-implement/SKILL.md'
 Assert-True ($implBody -match [regex]::Escape($kwSpecPath)) "skills/rb-implement/SKILL.md moves and commits specs by handoff '$kwSpecPath'"
+
+Write-Host "`n=== 9. Validate Project Init v2 (diff-only config, overridden pillars & v1 migration) ===" -ForegroundColor Cyan
+# 只寫差異 (\u53EA\u5BEB\u5DEE\u7570), v1 遷移 (v1 \u9077\u79FB), 被覆蓋時不建立對應支柱, 角色|\u6A21\u578B\u914D\u7F6E, v1 \u2192 v2 \u9077\u79FB
+$kwDiffOnly = [regex]::Unescape("\u53EA\u5BEB\u5DEE\u7570")
+$kwV1Migration = [regex]::Unescape("v1 \u9077\u79FB")
+$kwOverriddenNoPillar = [regex]::Unescape("\u88AB\u8986\u84CB\u6642\u4E0D\u5EFA\u7ACB\u5C0D\u61C9\u652F\u67F1")
+$kwRoleOrModel = [regex]::Unescape("\u89D2\u8272|\u6A21\u578B\u914D\u7F6E")
+$kwV1ToV2Heading = [regex]::Unescape("v1 \u2192 v2 \u9077\u79FB")
+
+if ($null -ne $readmeContent) {
+    Assert-True ($readmeContent -match 'rb-flow\.yml' -and $readmeContent -match [regex]::Escape($kwV1ToV2Heading)) "README.md covers rb-flow.yml configuration and the v1 -> v2 migration section"
+}
+
+$projInitV2 = Get-ContentWithoutStep0 'skills/rb-project-init/SKILL.md'
+Assert-True ($projInitV2 -match [regex]::Escape('_Project_Doc')) "skills/rb-project-init/SKILL.md builds workspace skeleton from templates/_Project_Doc"
+Assert-True ($projInitV2 -match 'rb-flow\.yml' -and $projInitV2 -match [regex]::Escape($kwDiffOnly)) "skills/rb-project-init/SKILL.md writes only differing keys into project rb-flow.yml"
+Assert-True ($projInitV2 -match 'iron_rules' -and $projInitV2 -match 'spec_dir' -and $projInitV2 -match [regex]::Escape($kwOverriddenNoPillar)) "skills/rb-project-init/SKILL.md skips pillar creation when iron_rules/spec_dir are overridden"
+Assert-True ($projInitV2 -match [regex]::Escape($kwV1Migration)) "skills/rb-project-init/SKILL.md includes the v1 migration flow"
+Assert-True ($projInitV2 -notmatch ('README\.md[^\r\n]{0,12}(' + $kwRoleOrModel + ')')) "skills/rb-project-init/SKILL.md no longer writes role/model config into README.md"
+Assert-True ($projInitV2 -notmatch [regex]::Escape($oldTplName)) "skills/rb-project-init/SKILL.md no longer mentions $oldTplName"
+
+$legacyRefs = @()
+foreach ($scanRoot in @('skills', 'templates')) {
+    $scanFull = Join-Path $repoRoot $scanRoot
+    if (Test-Path -LiteralPath $scanFull -PathType Container) {
+        foreach ($f in Get-ChildItem -LiteralPath $scanFull -Recurse -File) {
+            $raw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($f.FullName))
+            if ($raw -match [regex]::Escape($oldTplName)) { $legacyRefs += $f.FullName }
+        }
+    }
+}
+Assert-True ($legacyRefs.Count -eq 0) "skills/ and templates/ contain no legacy $oldTplName references"
+if ($legacyRefs.Count -gt 0) {
+    $legacyRefs | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
 
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red

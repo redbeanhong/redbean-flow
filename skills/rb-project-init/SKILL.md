@@ -1,6 +1,6 @@
 ---
 name: rb-project-init
-description: 當開發者要將一個現有或新建立的 Git 程式碼儲存庫接入 redbean-flow 工作流時使用。自動從 git worktree list 第一行偵測主專案名稱 <ProjectName>，支援模式 A（團隊共享）與模式 B（.git/info/exclude 本地隱身），並冪等初始化個人工作區與專案四大支柱檔案。
+description: 當開發者要將一個現有或新建立的 Git 程式碼儲存庫接入 redbean-flow 工作流時使用。自動從 git worktree list 第一行偵測主專案名稱 <ProjectName>，從 _Project_Doc 建立工作區骨架、只把差異寫進專案 rb-flow.yml、只建立沒被覆蓋的四大支柱，並支援 v1 舊工作區遷移與模式 A／模式 B 版控。
 ---
 
 <!-- rb-config:start -->
@@ -21,7 +21,7 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
 
 # `rb-project-init`：單一專案初始化技能
 
-本技能負責將單一程式碼專案接入 `redbean-flow`，自動完成主 Repo 名稱偵測、技術棧與測試指令探測、專案版控模式（模式 A 團隊共享 / 模式 B 本地隱身）設定，以及個人工作區與專案四大支柱檔案的冪等建立。
+本技能負責將單一程式碼專案接入 `redbean-flow`：自動偵測主 Repo 名稱與技術棧，先問「全部跟全域或逐項設定」並只把差異寫進專案 `rb-flow.yml`，再從 `templates/_Project_Doc/` 冪等建立個人工作區骨架，最後只建立沒被覆蓋的四大支柱。偵測到 v1 舊格式工作區時，改走遷移流程。
 
 ---
 
@@ -38,60 +38,66 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
    - 檢查專案根目錄設定檔（如 `package.json`、`*.sln` / `*.csproj`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`tests/` 等），推斷：
      - 核心技術棧 (`<TechStack>`)
      - 自動化測試指令 (`<TestCommand>`)
-     - 當前所在分支與預設主分支 (`<BaseBranch>`)
+     - 當前所在分支 (`<BaseBranch>`)
 
 - **完成條件（Completion Criterion）**：已從 `git worktree list` 第一行確認 `<MainRepoPath>` 與 `<ProjectName>`，並整理出 `<TechStack>`、`<TestCommand>` 與 `<BaseBranch>` 探測摘要。
 
 ---
 
-## Step 2：向使用者確認專案版控模式（模式 A / 模式 B）與角色模型配置
+## Step 2：決定專案設定（全部跟全域或逐項）與 v1 遷移
 
-將 Step 1 的探測結果展示給使用者，並詢問以下兩項關鍵決策：
+### 2A. v1 舊格式工作區遷移（Step 0 判定舊格式時）
 
-1. **專案版控模式（決定 AI 輔助文件是否進入遠端 Git）**：
-   - **模式 A：團隊共享模式（預設推薦）**
-     - 將 `doc/arch/`、`specs/`、`.opencode/skills/rb-iron-rules/`、`AGENTS.md` 放在程式碼專案內並納入正常 Git 版控，讓團隊成員共享架構藍圖、鐵則與正式規格。
-   - **模式 B：本地隱身模式（適合禁止 Commit AI 設定檔的公司專案）**
-     - 上述四項路徑依然建立於程式碼專案目錄內（確保各 Worktree 與 Coding Agent 皆能原生讀取），但自動將 `specs/`、`doc/arch/`、`.opencode/`、`AGENTS.md` 寫入該 Repo 的 **`.git/info/exclude`**（Git 本地忽略清單），既不出現在 `git status` 也不會修改團隊的 `.gitignore`。
-2. **本專案四大角色 AI 模型配置、Worktree / Commit 語言與測試指令確認**：
-   - 是否沿用 `<WorkspaceRoot>/_模板_Doc/README.md` 的全域預設角色配置（工頭 Coordinator、實作 Worker、獨立審核員 Reviewer），或針對本專案客製化覆蓋？
-   - **本專案 Worktree 命名與 Git Commit 訊息語言 (`<GitNamingLanguage>`)**：是否沿用全域預設（預設推薦：**繁體中文**，如 `feat: 中文說明`、`doc: 中文說明`；若選中文則自動確認 `git config core.quotepath false`），或針對本專案改為英文？
-   - 探測到的自動化測試指令 `<TestCommand>` 是否正確？
+1. 讀取 v1 工作區的四大角色表（`<WorkspaceRoot>/<ProjectName>_Doc/README.md`）、版控模式、預設基準分支與 Commit 訊息語言。
+2. 與全域 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml` 逐鍵比較，**只寫差異**：只把和全域不同的值寫入專案 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，每個覆蓋值旁加註解 `# v1 遷移`。
+3. 向使用者展示新的 `rb-flow.yml` 與改寫後 README 的 Diff：README 移除通用 SOP 與四大角色表，只保留專案自訂段落（例如「本專案補充」）。取得同意後才寫入。
+4. 寫入後再跑一次 Step 0，確認不再被判定為舊格式工作區。
 
-- **完成條件（Completion Criterion）**：使用者已明確拍板「模式 A 或模式 B」、「本專案角色模型配置」、「Worktree 與 Commit 訊息語言（繁體中文或英文）」以及「自動化測試指令 `<TestCommand>`」。
+### 2B. 新專案或 v2 工作區設定
+
+1. 詢問使用者：「**全部跟全域，還是逐項設定？**」
+   - **全部跟全域**：專案 `rb-flow.yml` 只寫專案層級的 `vcs_mode`。
+   - **逐項設定**：依序詢問 `roles.*`、`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills.*`；每個值先顯示全域目前值，使用者沒改就略過。**只寫差異**：只把和全域不同的值寫進 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（`roles`、`skills` 以子鍵為單位），`vcs_mode` 為專案層級一律寫入。
+2. 覆蓋值旁用 `#` 註解寫明原因；未覆蓋的鍵不寫入，代表一律沿用全域值。
+
+- **完成條件（Completion Criterion）**：已確認工作區是 v1 遷移或 v2 新設定；專案 `rb-flow.yml` 只含與全域不同的鍵（`vcs_mode` 一律寫入），且遷移情境已展示 Diff 並取得使用者同意。
 
 ---
 
-## Step 3：冪等初始化個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc`
+## Step 3：從 `templates/_Project_Doc/` 冪等建立個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc`
 
 1. 檢查 `<WorkspaceRoot>/<ProjectName>_Doc` 是否存在：
-   - **若不存在**：將 `<WorkspaceRoot>/_模板_Doc`（或 `<RedbeanFlowRepoPath>/templates/_模板_Doc`）完整複製為 `<WorkspaceRoot>/<ProjectName>_Doc`。
-   - **若已存在**：僅檢查並補齊缺少的中文子資料夾（`草稿/結束`、`草稿/廢棄`、`拷問/結束`、`拷問/廢棄`、`待派工/結束`、`待派工/廢棄`、`審核/結束`、`審核/廢棄`、`備註紀錄/結束`、`備註紀錄/廢棄`），**絕不覆蓋或刪除裡面已有的任何文件**。
-2. 更新 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`：
-   - 將專案名稱 `<ProjectName>`、版控模式（模式 A 或模式 B）、預設基準分支與四大角色 Agent/Model 配置寫入 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`（若該 `README.md` 已有使用者自訂內容，先展示 Diff 確認後再更新）。
+   - **若不存在**：將 `<RedbeanFlowRepoPath>/templates/_Project_Doc/` 完整複製為 `<WorkspaceRoot>/<ProjectName>_Doc`（含五大中文分類與 `結束/`、`廢棄/`）。
+   - **若已存在**：僅補齊缺少的中文子資料夾（`草稿/結束`、`草稿/廢棄`、`拷問/結束`、`拷問/廢棄`、`待派工/結束`、`待派工/廢棄`、`審核/結束`、`審核/廢棄`、`備註紀錄/結束`、`備註紀錄/廢棄`），**絕不覆蓋或刪除裡面已有的任何文件**。
+2. 依 Step 2 結果建立或更新 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`；`<WorkspaceRoot>/<ProjectName>_Doc/README.md` 若已存在，先展示 Diff 再詢問，不直接覆蓋使用者自訂內容。
 
-- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/<ProjectName>_Doc` 五大中文分類（`草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`，皆含 `結束/` 與 `廢棄/`）與 `README.md` 皆已就緒且記錄了本專案選擇的模式 A/B 與模型配置。
+- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/<ProjectName>_Doc` 五大中文分類（`草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`，皆含 `結束/` 與 `廢棄/`）、`rb-flow.yml` 與 `README.md` 皆已就緒，且既有文件未被覆蓋。
 
 ---
 
-## Step 4：冪等建立專案內四大支柱檔案與配置 `.git/info/exclude`（若選模式 B）
+## Step 4：建立沒被覆蓋的四大支柱與設定 `.git/info/exclude`（模式 B）
 
-1. **從 `templates/` 冪等建立專案四大支柱骨架**（將 `<ProjectName>`、`<WorkspaceRoot>`、`<MainRepoPath>`、`<TechStack>`、`<TestCommand>` 替換為本專案實際值）：
+1. **照舊冪等建立的支柱**（將 `<ProjectName>`、`<WorkspaceRoot>`、`<MainRepoPath>`、`<TechStack>`、`<TestCommand>` 替換為實際值）：
    - `AGENTS.md`（源自 `templates/project-AGENTS.md`）
    - `doc/arch/README.md`（源自 `templates/arch-README.md`）與 `doc/arch/adr/.gitkeep`
-   - `.opencode/skills/rb-iron-rules/SKILL.md`（源自 `templates/rb-iron-rules-SKILL.md`）
-   - `specs/.gitkeep`（確保正式規格目錄存在）
-   - **安全護欄**：若上述任一檔案在專案中**已經存在**，必須先展示預計修改的 Diff 並詢問使用者是否合併或保留原檔，**嚴禁未經確認直接覆蓋既有檔案**。
-2. **若使用者於 Step 2 選擇「模式 B（本地隱身模式）」**：
-   - 透過 `git rev-parse --git-common-dir` 定位主 Git 目錄下的 `info/exclude` 檔案（即 `<GitCommonDir>/info/exclude`，所有 Worktree 共用同一份 exclude）。
-   - 冪等檢查並附加以下忽略規則（若尚未包含才附加，避免重複寫入）：
+   - **安全護欄**：若上述檔案已存在，先展示預計修改的 Diff 並詢問是否合併或保留原檔，**嚴禁未經確認直接覆蓋**。
+2. **鐵則支柱（`<IronRules>`）**：
+   - `iron_rules` 等於內建預設 `.opencode/skills/rb-iron-rules/SKILL.md` 時，從 `templates/rb-iron-rules-SKILL.md` 建立該檔。
+   - `iron_rules` 被覆蓋成其他路徑時，**被覆蓋時不建立對應支柱**：不建立 `.opencode/skills/rb-iron-rules/SKILL.md`，改為檢查 `<IronRules>` 指向的檔案存在；不存在就停止並回報。
+3. **正式規格支柱（`<SpecDir>`）**：
+   - `spec_dir` 等於內建預設 `specs/` 時，建立 `specs/.gitkeep`。
+   - `spec_dir` 被覆蓋成其他目錄時，**被覆蓋時不建立對應支柱**：不建立 `specs/`，改為檢查 `<SpecDir>` 目錄存在；不存在就停止並回報。
+4. **`skills.*` 的 `extend`**：所有 `mode: extend` 的 `use:` 指向檔案皆須存在（相對於專案 repo 根目錄）；任一不存在就停止並回報。
+5. **模式 B（本地隱身模式）**：
+   - 透過 `git rev-parse --git-common-dir` 定位主 Git 目錄下的 `info/exclude`（所有 Worktree 共用同一份）。
+   - 冪等附加以下忽略規則（用實際值；尚未包含才附加）。`<SpecDir>` 請帶入實際值（例如 `specs/` 時寫成 `/specs/`）：
      ```gitignore
      # redbean-flow local stealth mode (Mode B)
      /AGENTS.md
-     /.opencode/
      /doc/arch/
-     /specs/
+     /<SpecDir>
      ```
-   - 執行 `git status --short` 驗證上述未受版控的新增檔案已被本地忽略，且 `.gitignore` 完全未被更動。
+   - 只有本步驟**實際建立了** `.opencode/skills/rb-iron-rules/` 時，才額外附加 `/.opencode/`。
+   - 執行 `git status --short` 驗證新增的 AI 檔案已被本地忽略，且 `.gitignore` 完全未被更動。
 
-- **完成條件（Completion Criterion）**：專案四大支柱檔案（`AGENTS.md`、`doc/arch/README.md`、`.opencode/skills/rb-iron-rules/SKILL.md`、`specs/`）皆已建立；若為模式 B 則 `.git/info/exclude` 已生效且不污染 `git status`，並向使用者回報初始化完成摘要。
+- **完成條件（Completion Criterion）**：`AGENTS.md`、`doc/arch/README.md`、`doc/arch/adr/.gitkeep` 已建立；鐵則與規格支柱只在未被覆蓋時建立、被覆蓋時已驗證目標存在；所有 `extend` 的 `use:` 檔案皆存在；若為模式 B，`.git/info/exclude` 已依實際值生效且不污染 `git status`，並向使用者回報初始化完成摘要。

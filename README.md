@@ -1,6 +1,6 @@
 # redbean-flow：Orca 多代理工作流與跨 Agent 技能包
 
-> 📌 **Version**: `v1.0.0` | **Orca Compatibility**: `Orca >= 1.4.271` | **License**: MIT
+> 📌 **Version**: `v2.0.0` | **Orca Compatibility**: `Orca >= 1.4.271` | **License**: MIT
 
 一套建立於 **Orca 多代理調度平台**之上的 AI 軟體工程工作流 Plugin。
 
@@ -102,16 +102,16 @@ flowchart TD
 | **拷問紀錄 (Grill)** | 邊界條件、例外處理、批次多輪 QA 問答過程 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/拷問/` | `YYYY-MM-DD-<摘要>.md` |
 | **待派工交接 (Handoff)** | 對應 Spec 路徑、來源基準分支 (Base Branch)、相依性 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` | `YYYY-MM-DD-<摘要>-a.md` |
 | **總審審查報告 (Review)** | 獨立審核員雙層報告（上半部 400 字三軸摘要 + 下半部詳細問題清單，合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
-| **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md` | `SKILL.md` |
+| **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md`（預設值，可由 `rb-flow.yml` 的 `iron_rules` 覆蓋） | `SKILL.md` |
 | **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/` 與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
 | **3. 程式碼 (Code)** | **【實際是怎樣】** 唯一事實準則 (Single Source of Truth) | **團隊 Repo** 專案程式碼目錄 | 依專案語言規範 |
-| **4. 正式規格 (Spec)** | **【這次要完成什麼】** 問題、User Stories、實作與 Testing Seams | **團隊 Repo** `specs/` | `YYYY-MM-DD-<摘要>-a.md` |
+| **4. 正式規格 (Spec)** | **【這次要完成什麼】** 問題、User Stories、實作與 Testing Seams | **團隊 Repo** `specs/`（預設值，可由 `rb-flow.yml` 的 `spec_dir` 覆蓋） | `YYYY-MM-DD-<摘要>-a.md` |
 
 ---
 
 ## 二、Orca 多代理調度四大角色表
 
-使用者可在 `rb-root-init` 設定全域預設組合，並在各專案 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 依專案需求覆蓋：
+全域預設在 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`，各專案在 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml` 只寫要覆蓋的差異：
 
 | 角色名稱 | 負責階段與技能 | Orca 調度參數範例（預設配置） | 可替換配置範例 |
 | :--- | :--- | :--- | :--- |
@@ -122,12 +122,42 @@ flowchart TD
 
 ---
 
-## 三、12 支 `rb-*` 核心技能總覽
+## 三、設定與專案覆蓋（`rb-flow.yml` 契約）
+
+- **全域設定**：`<WorkspaceRoot>/_Global_Doc/rb-flow.yml`，包含全部鍵，是所有專案的預設值。
+- **專案設定**：`<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，**只寫要覆蓋全域的鍵**；沒寫的鍵一律沿用全域值。
+- **合併順序**：專案 > 全域 > 內建預設；`roles`、`skills` 以子鍵為單位覆蓋。
+- **主要鍵**：
+  - `roles.coordinator` / `roles.worker` / `roles.reviewer`：各角色 Session 的 Orca 參數（`--agent`、`--model`）。
+  - `git_naming_language`：Worktree 命名與 Commit 訊息語言（`zh-TW` / `en`）。
+  - `default_base_branch`：`rb-to-spec` 偵測不到分支時的 fallback。
+  - `vcs_mode`：`A`（團隊共享）或 `B`（`.git/info/exclude` 本地隱身），一律寫在專案設定。
+  - `iron_rules` / `spec_dir`：鐵則與正式規格的位置，相對於專案 repo 根目錄。
+- **`skills.*` 的 `default` 與 `extend`**：
+  - `mode: default`：照技能原文執行。
+  - `mode: extend`：用 `use:` 指向專案 repo 內單一規則檔，該檔**只能加規則，不能改技能步驟、產出物與檔案位置**；規則衝突以該檔為準。
+  - `mode` 其他值或 `use:` 檔案不存在時，一律停止並回報，不退回預設值。
+
+---
+
+## 四、v1 → v2 遷移
+
+v2 把設定從 README 移到 `rb-flow.yml`、範本拆成 `_Global_Doc` 與 `_Project_Doc`，並改成「只寫差異」。從 v1 升級時依序執行：
+
+1. 更新 redbean-flow 到 `v2.0.0`。
+2. 執行 `rb-root-init`，建立 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml` 全域設定。
+3. 到各專案執行 `rb-project-init`。偵測到舊格式工作區（`README.md` 有四大角色設定表、卻沒有 `rb-flow.yml`）時會進入遷移：把與全域不同的值抽進 `rb-flow.yml` 並標註 `# v1 遷移`，README 只留專案補充段落，展示 Diff 經同意後才寫入。
+4. 遷移後再跑一次 Step 0，確認不再被舊格式檢查擋下。
+5. 確認無誤後，手動刪除舊的 `<WorkspaceRoot>/_模板_Doc`（v2 不再使用）。
+
+---
+
+## 五、12 支 `rb-*` 核心技能總覽
 
 | 技能名稱 | 階段定位 | 核心職責與安全護欄 |
 | :--- | :--- | :--- |
-| **`rb-root-init`** | 0. 全域工作站初始化 | 設定 `<WorkspaceRoot>` 與四大角色模型配置；冪等建立 `_模板_Doc`、`_Global_Doc`；建立跨 Agent 全域技能目錄連結（Junction / Symlink）。 |
-| **`rb-project-init`** | 0. 單一專案初始化 | 以 `git worktree list` 第一行偵測 `<ProjectName>`；支援 **模式 A（團隊共享）** 與 **模式 B（`.git/info/exclude` 本地隱身）**；冪等建立個人工作區與專案四大支柱範本。 |
+| **`rb-root-init`** | 0. 全域工作站初始化 | 設定 `<WorkspaceRoot>` 與四大角色模型配置；冪等建立 `_Global_Doc`（含 `rb-flow.yml`）與專案工作區範本 `_Project_Doc`；建立跨 Agent 全域技能目錄連結（Junction / Symlink）。 |
+| **`rb-project-init`** | 0. 單一專案初始化 | 以 `git worktree list` 第一行偵測 `<ProjectName>`；從 `_Project_Doc` 建骨架、只把差異寫進專案 `rb-flow.yml`、只建立沒被覆蓋的四大支柱；偵測 v1 舊工作區時進入遷移流程；支援 **模式 A（團隊共享）** 與 **模式 B（`.git/info/exclude` 本地隱身）**。 |
 | **`rb-draft`** | 1. 需求草稿 | 產出含「⚡ 30 秒心智圖」與 Mermaid 流程圖的草稿；設硬性確認關卡（Draft Approval Gate）。 |
 | **`rb-grill`** | 2. 邊界拷問 | 批次多輪出題，題號前放置狀態燈號（`❓`、`✅`、`🔄`、`⏭️`）與程式碼查證後的 AI 推薦方案；支援核心假設錯誤時退回草稿。 |
 | **`rb-to-spec`** | 3. 公私轉換與拆單 | 記錄來源基準分支（Base Branch）；依垂直切片拆分為 Flash 友善的 `-a`、`-b` 子單並預先確認 Testing Seams；自動歸檔草稿與拷問至 `結束/`。 |
@@ -141,7 +171,7 @@ flowchart TD
 
 ---
 
-## 四、授權與致謝 (License & Credits)
+## 六、授權與致謝 (License & Credits)
 
 本專案採用 [MIT License](./LICENSE) 開源授權。
 
