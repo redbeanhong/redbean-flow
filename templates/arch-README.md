@@ -10,7 +10,7 @@
 - **專案名稱**：`<ProjectName>`
 - **核心技術棧**：`<TechStack>`（例如：TypeScript / React / Node.js / .NET / Python 等）
 - **主要進入點**：`<EntryPoints>`
-- **自動化測試指令**：`<TestCommand>`（詳見 `.opencode/skills/rb-iron-rules/SKILL.md`）
+- **自動化測試指令**：`<TestCommand>`（詳見 `<IronRules>`）
 
 ---
 
@@ -20,9 +20,9 @@
 | :--- | :--- | :--- |
 | `src/` | 核心業務邏輯與應用程式碼 | 依專案實際結構填寫 |
 | `tests/` | 自動化測試與整合測試 | 依專案實際結構填寫 |
-| `specs/` | `redbean-flow` 正式實作規格 (`YYYY-MM-DD-<摘要>-a.md`) | 各次任務之目標與 Testing Seams |
+| `<SpecDir>` | `redbean-flow` 正式實作規格 (`YYYY-MM-DD-<摘要>-a.md`) | 各次任務之目標與 Testing Seams |
 | `doc/arch/` | 系統架構藍圖與子模組文件 | `README.md`、`adr/` |
-| `.opencode/skills/rb-iron-rules/` | 專案開發鐵則與自動化測試指令 | `SKILL.md` |
+| `<IronRules>` | 專案開發鐵則與自動化測試指令 | 本檔 |
 
 ---
 

@@ -104,8 +104,12 @@ if ($null -ne $globalFlow) {
     }
 }
 
-Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
-Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
+foreach ($pillarTpl in @("templates/project-AGENTS.md", "templates/arch-README.md")) {
+    $pillarContent = Test-FileNonEmpty -RelativePath $pillarTpl
+    if ($null -ne $pillarContent) {
+        Assert-True (($pillarContent -match [regex]::Escape('<IronRules>')) -and ($pillarContent -match [regex]::Escape('<SpecDir>')) -and ($pillarContent -notmatch [regex]::Escape('.opencode/skills/rb-iron-rules'))) "$pillarTpl uses <IronRules>/<SpecDir> placeholders instead of hardcoded default paths"
+    }
+}
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
 
 # 草稿 (\u8349\u7A3F), 拷問 (\u62F7\u554F), 待派工 (\u5F85\u6D3E\u5DE5), 審核 (\u5BE9\u6838), 備註紀錄 (\u5099\u8A3B\u7D00\u9304)
