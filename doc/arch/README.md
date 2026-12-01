@@ -79,6 +79,7 @@ redbean-flow/
 - **位置**：全域 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`（全部鍵）；專案 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（只寫要覆蓋的鍵）。
 - **鍵**：`roles.coordinator|worker|reviewer`、`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills.<rb-技能>: { mode: default | extend, use: <路徑> }`。
 - **合併規則**：專案逐鍵覆蓋全域；`roles`、`skills` 以子鍵為單位覆蓋。結構維持「每支技能一行」，驗證腳本以 regex 檢查、不引入 YAML 解析模組。
+- **`use:` 路徑解析**：以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`（個人規則，不進共用 repo）；絕對路徑照用；其他相對於專案 repo 根目錄。
 - **`extend` 語意**：`use:` 檔案的規則在每一步都要遵守、衝突時以該檔為準，但步驟順序、產出物與檔案位置一律照原技能（只能加，不能改）。
 - **技能端解析（Step 0）**：12 支 `SKILL.md` 開頭以 `<!-- rb-config:start -->`／`<!-- rb-config:end -->` 包住**逐字相同**的 Step 0 區塊，解析出 `<IronRules>`、`<SpecDir>`、`<DefaultBaseBranch>`、`<GitNamingLanguage>`、`<VcsMode>`、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>` 供後文使用。找不到全域設定、`mode` 不合法、`use:` 檔案不存在、或遇到 v1 舊格式工作區時一律停止回報，不退回 default。
 - **規格路徑傳遞**：`rb-to-spec` 把規格寫在 `<SpecDir>` 底下，交接檔「對應 Spec 路徑」記錄 repo 相對完整路徑；下游 `rb-implement`、`rb-tdd`、`rb-code-review`、`rb-merge`、`rb-quick` 一律以交接檔路徑定位規格，不自行用 `specs/` 推導。

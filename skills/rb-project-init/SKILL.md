@@ -12,7 +12,7 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
    - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
 4. 查 `skills.<本技能名稱>`：
    - 未設定或 `mode: default`：照本技能原文執行。
-   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode: extend`：讀取 `use:` 指向的檔案（以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，供不進共用 repo 的個人規則使用；絕對路徑照用；其他一律相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
    - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
 5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
 
@@ -87,7 +87,7 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
 3. **正式規格支柱（`<SpecDir>`）**：
    - `spec_dir` 等於內建預設 `specs/` 時，建立 `specs/.gitkeep`。
    - `spec_dir` 被覆蓋成其他目錄時，**被覆蓋時不建立對應支柱**：不建立 `specs/`，改為檢查 `<SpecDir>` 目錄存在；不存在就停止並回報。
-4. **`skills.*` 的 `extend`**：所有 `mode: extend` 的 `use:` 指向檔案皆須存在（相對於專案 repo 根目錄）；任一不存在就停止並回報。
+4. **`skills.*` 的 `extend`**：所有 `mode: extend` 的 `use:` 指向檔案皆須存在（路徑解析同 Step 0：`<ProjectName>_Doc/` 開頭相對於 `<WorkspaceRoot>`、絕對路徑照用、其他相對於專案 repo 根目錄）；任一不存在就停止並回報。
 5. **模式 B（本地隱身模式）**：
    - 透過 `git rev-parse --git-common-dir` 定位主 Git 目錄下的 `info/exclude`（所有 Worktree 共用同一份）。
    - 冪等附加以下忽略規則（用實際值；尚未包含才附加）。`<SpecDir>` 請帶入實際值（例如 `specs/` 時寫成 `/specs/`）：

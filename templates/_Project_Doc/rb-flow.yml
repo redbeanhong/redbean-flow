@@ -16,3 +16,5 @@
 # skills:
 #   # 以專案自己的 TDD 規則檔擴充原版骨架（只能加規則，不能改步驟與產出物）
 #   rb-tdd: { mode: extend, use: .opencode/skills/rb-tdd/SKILL.md }
+#   # 個人規則放在個人工作區、不進共用 repo 時，路徑以 <ProjectName>_Doc/ 開頭（相對於 <WorkspaceRoot>）
+#   rb-merge: { mode: extend, use: <ProjectName>_Doc/skills/my-merge/SKILL.md }

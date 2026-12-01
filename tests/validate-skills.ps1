@@ -391,6 +391,7 @@ if ($null -ne $rbBaseline) {
                      ($rbBaseline -match '_Global_Doc') -and
                      ($rbBaseline -match [regex]::Escape($rbKwStop))
     Assert-True $rbHasKeywords "Step 0 block mentions rb-flow.yml, default, extend, _Global_Doc and stop-handling keyword"
+    Assert-True (($rbBaseline -match [regex]::Escape('<ProjectName>_Doc/')) -and ($rbBaseline -match [regex]::Escape('<WorkspaceRoot>'))) "Step 0 block resolves use: paths starting with <ProjectName>_Doc/ against <WorkspaceRoot> (personal rules outside the shared repo)"
 }
 
 $implFullPath = Join-Path $repoRoot "skills/rb-implement/SKILL.md"
