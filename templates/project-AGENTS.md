@@ -22,10 +22,10 @@
    - 若該目錄不存在，請提醒使用者執行 `rb-project-init`，從 `templates/_Project_Doc/` 冪等建立工作區骨架。
    - 開始進行草稿（`rb-draft`）、拷問（`rb-grill`）、拆單（`rb-to-spec`）、派工（`rb-implement`）、快速微調（`rb-quick`）或合併回收（`rb-merge` / `rb-cleanup`）前，**必須先讀取 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`**。
 3. **讀取本專案四大支柱**：
-   - **1. 鐵則（Iron Rules - 怎麼寫？）**：`.opencode/skills/rb-iron-rules/SKILL.md`（包含開發禁忌與自動化測試指令）。
+   - **1. 鐵則（Iron Rules - 怎麼寫？）**：`<IronRules>`（包含開發禁忌與自動化測試指令；位置由 `rb-flow.yml` 的 `iron_rules` 決定）。
    - **2. 藍圖（Architecture - 目前怎樣？）**：`doc/arch/README.md` 與 `doc/arch/adr/`（模組職責與架構現況快查表）。
    - **3. 程式碼（Code - 實際是怎樣？）**：專案原始碼為唯一事實準則（Single Source of Truth）。
-   - **4. 規格（Spec - 這次要完成什麼？）**：`specs/YYYY-MM-DD-<摘要>-*.md`。
+   - **4. 規格（Spec - 這次要完成什麼？）**：`<SpecDir>` 底下的 `YYYY-MM-DD-<摘要>-*.md`（可能在子資料夾；本次任務的實際路徑以待派工交接檔的「對應 Spec 路徑」為準）。
 
 ---
 
@@ -35,6 +35,6 @@
   `rb-draft`（草稿確認關卡）➔ `rb-grill`（批次多輪拷問）➔ `rb-to-spec`（公私轉換與 `-a/-b` 拆單）➔ `rb-implement`（工頭開 Worktree 派發 `rb-tdd` ➔ `rb-arch-update` ➔ 獨立唯讀審核員 `rb-code-review` 產出 400 字審查包交人類裁決）➔ `rb-merge` ➔ `rb-cleanup`。
 - **快速通道（`rb-quick` - 小微調 / In-Review 修補）**：
   免拷問與免拆單，但完工前**強制通過收尾三守門員**：
-  1. 核對並遵守 `.opencode/skills/rb-iron-rules/SKILL.md`
+  1. 核對並遵守 `<IronRules>`
   2. 執行專案自動化測試且全數通過（全綠）
   3. 執行 `rb-arch-update` 檢查並同步 `doc/arch/` 藍圖

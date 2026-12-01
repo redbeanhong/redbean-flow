@@ -72,7 +72,7 @@ redbean-flow/
 - **職責**：提供 `rb-root-init` 與 `rb-project-init` 冪等複製的標準骨架。
 - **核心契約**：
   - 範本內嚴禁出現特定使用者的個人路徑（如 `C:\Users\abcd4`、`D:\orca\MyWorkspace`）。
-  - 統一使用標準佔位符：`<WorkspaceRoot>`（個人工作站根目錄）、`<ProjectName>`（主 Repo 名稱）、`<MainRepoPath>`（主 Repo 路徑）、`<BaseBranch>`（來源基準分支）、`<TaskBranch>`（任務分支）、`<NewWorktreePath>` / `<TargetWorktreePath>`（任務 Worktree 路徑）。
+  - 統一使用標準佔位符：`<WorkspaceRoot>`（個人工作站根目錄）、`<ProjectName>`（主 Repo 名稱）、`<MainRepoPath>`（主 Repo 路徑）、`<BaseBranch>`（來源基準分支）、`<TaskBranch>`（任務分支）、`<NewWorktreePath>` / `<TargetWorktreePath>`（任務 Worktree 路徑）；支柱範本（`project-AGENTS.md`、`arch-README.md`）的鐵則與規格位置一律用 `<IronRules>`、`<SpecDir>`，由 `rb-project-init` 帶入合併後的設定值。
   - 全域與專案範本分開：`_Global_Doc/` 放通用 SOP 與全鍵設定，`_Project_Doc/` 只放骨架與差異設定；不再有整份複製的 `_模板_Doc`。
 
 ### 2. 設定契約（`rb-flow.yml`，schema v1；決策見 `doc/arch/adr/0001-全域設定繼承與專案覆蓋.md`）

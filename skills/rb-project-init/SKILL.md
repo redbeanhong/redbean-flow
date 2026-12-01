@@ -77,7 +77,7 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
 
 ## Step 4：建立沒被覆蓋的四大支柱與設定 `.git/info/exclude`（模式 B）
 
-1. **照舊冪等建立的支柱**（將 `<ProjectName>`、`<WorkspaceRoot>`、`<MainRepoPath>`、`<TechStack>`、`<TestCommand>` 替換為實際值）：
+1. **照舊冪等建立的支柱**（將 `<ProjectName>`、`<WorkspaceRoot>`、`<MainRepoPath>`、`<TechStack>`、`<TestCommand>`、`<EntryPoints>`，以及 Step 2 合併後的 `<IronRules>`、`<SpecDir>` 替換為實際值；範本不得寫死鐵則與規格的預設路徑）：
    - `AGENTS.md`（源自 `templates/project-AGENTS.md`）
    - `doc/arch/README.md`（源自 `templates/arch-README.md`）與 `doc/arch/adr/.gitkeep`
    - **安全護欄**：若上述檔案已存在，先展示預計修改的 Diff 並詢問是否合併或保留原檔，**嚴禁未經確認直接覆蓋**。
