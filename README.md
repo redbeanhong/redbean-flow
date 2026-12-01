@@ -135,7 +135,7 @@ flowchart TD
   - `iron_rules` / `spec_dir`：鐵則與正式規格的位置，相對於專案 repo 根目錄。
 - **`skills.*` 的 `default` 與 `extend`**：
   - `mode: default`：照技能原文執行。
-  - `mode: extend`：用 `use:` 指向專案 repo 內單一規則檔，該檔**只能加規則，不能改技能步驟、產出物與檔案位置**；規則衝突以該檔為準。
+  - `mode: extend`：用 `use:` 指向單一規則檔（預設相對於專案 repo 根目錄；以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，給不進共用 repo 的個人規則用；也可寫絕對路徑），該檔**只能加規則，不能改技能步驟、產出物與檔案位置**；規則衝突以該檔為準。
   - `mode` 其他值或 `use:` 檔案不存在時，一律停止並回報，不退回預設值。
 
 ---

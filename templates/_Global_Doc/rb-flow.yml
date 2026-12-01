@@ -17,7 +17,7 @@ iron_rules: .opencode/skills/rb-iron-rules/SKILL.md   # 相對於專案 repo 根
 spec_dir: specs/                # 正式規格根目錄，相對於專案 repo 根目錄
 
 skills:
-  # 每支技能一行；mode 合法值只有 default、extend；use 只能是單一路徑
+  # 每支技能一行；mode 合法值只有 default、extend；use 只能是單一路徑：`<ProjectName>_Doc/` 開頭相對於 <WorkspaceRoot>（個人規則，不進共用 repo）、絕對路徑照用、其他相對於專案 repo 根目錄
   rb-root-init: { mode: default }
   rb-project-init: { mode: default }
   rb-draft: { mode: default }
