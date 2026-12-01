@@ -32,7 +32,7 @@
 - **雙階段角色觸發**：
   - **步驟 A（在討論基地對架構師 AI 喊「派工」時）**：
     1. 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層交接檔，確認 `來源基準分支 (Base Branch)`（若無則取當前分支）。
-    2. 基於該基準分支執行 `orca worktree create --name <任務名稱> --json` 取得 `<NewWorktreePath>`。
+    2. 基於該基準分支執行 `orca worktree create --name <任務名稱> --base-branch <BaseBranch> --branch <TaskBranch> --no-parent --json` 取得 `<NewWorktreePath>`（`<TaskBranch>` 依 `rb-flow.yml` 的 `branch_pattern` 組成）。
     3. 將 `specs/YYYY-MM-DD-<摘要>-*.md` 移入 `<NewWorktreePath>/specs/`（保持討論基地乾淨）並 Commit（若為模式 B 隱身模式則保留於新 Worktree 不強制推遠端）。
     4. 依 `<ProjectName>_Doc/README.md` 配置啟動派工工頭 Session（`orca agent launch --worktree "path:<NewWorktreePath>" ...`）。
   - **步驟 B（派工工頭 Session 啟動後自動執行）**：

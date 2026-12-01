@@ -12,6 +12,8 @@ roles:
 
 git_naming_language: zh-TW      # zh-TW | en
 default_base_branch: master     # rb-to-spec 偵測不到分支時的 fallback
+branch_pattern: "<Type>/<Version>/<TaskName>"   # rb-implement 派工分支名稱；<Version> 為空時連同相鄰一個 / 移除
+version_from_base: "^rel/([^/]+)/"              # 從 BaseBranch 擷取版本段的 regex（取第 1 個 capture group）；BaseBranch 等於 default_base_branch 時不擷取
 vcs_mode: A                     # A（團隊共享）| B（.git/info/exclude 本地隱身）；只在專案設定有意義
 iron_rules: .opencode/skills/rb-iron-rules/SKILL.md   # 相對於專案 repo 根目錄
 spec_dir: specs/                # 正式規格根目錄，相對於專案 repo 根目錄

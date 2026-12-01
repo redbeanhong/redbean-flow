@@ -52,6 +52,7 @@
    - **派工交接檔必填內容**：
      - 對應的程式碼專案 Spec 路徑
      - **來源基準分支 (`Base Branch`)**（未特別指定時為當前討論基地所在分支，如 `master` 或 `rel/2.0/master`）
+     - **分支類型**（`feat`／`fix`／`refactor`……，供 `rb-implement` 套 `rb-flow.yml` 的 `branch_pattern` 組任務分支名稱）
      - 任務重點摘要與驗收條件（Completion Criteria）
      - 與其他待派工任務的先後相依性（可平行同時開發 / 需等待哪個子單先完成）
 5. **審核 (`審核/`)**：存放最終唯讀三軸總審核（`rb-code-review`）產出的雙層審查報告（`審核/YYYY-MM-DD-<摘要>-review.md`）。驗收無誤並執行口令「合併回主分支」（`rb-merge`）完成合併時，自動移至 `審核/結束/`；若任務作廢則移至 `審核/廢棄/`。
@@ -63,21 +64,22 @@
 ### 口令 1：「派工」（`rb-implement` - 在討論基地對架構師 AI 說）
 當使用者在討論基地討論完需求、產出 Spec 與派工交接檔後，說出「**派工**」時，請依序執行：
 
-1. **建立新 Worktree**：
+1. **確定交接檔清單**：只取這次 `rb-to-spec` 產出的 `YYYY-MM-DD-<摘要>-*.md` 作為 `<HandoffList>`；`待派工/` 第一層其他任務的檔案列出提醒，但不納入。
+2. **建立新 Worktree**：`<TaskBranch>` 由交接檔的「分支類型」與 `rb-flow.yml` 的 `branch_pattern`、`version_from_base` 組成（BaseBranch 不是 `default_base_branch` 時帶版本段，例如 `feat/1.1/<任務名稱>`）。`--no-parent` 一律加上；`<BaseBranch>` 用本地分支名，不加 `origin/`：
    ```bash
-   orca worktree create --name <任務名稱> --json
+   orca worktree create --name <任務名稱> --base-branch <BaseBranch> --branch <TaskBranch> --no-parent --json
    ```
-   從回傳 JSON 取得新 Worktree 路徑 (`<NewWorktreePath>`)。
-2. **搬移並 Commit Spec**：
+   從回傳 JSON 取得新 Worktree 路徑 (`<NewWorktreePath>`)，並確認 `parentWorktreeId` 為空、`branch` 為 `refs/heads/<TaskBranch>`；不符就停止回報，不自動刪除重建。
+3. **搬移並 Commit Spec**：
    - 依每份交接檔的「對應 Spec 路徑」（repo 相對完整路徑，位於 `rb-flow.yml` 的 `spec_dir` 底下），把規格檔移到 `<NewWorktreePath>` 下的同一相對路徑（需要時建立子資料夾，保持討論基地乾淨）。
    - 在新 Worktree 直接 Commit Spec（依 `rb-flow.yml` 的 `git_naming_language`，預設繁體中文）：
      ```bash
      git -C "<NewWorktreePath>" add <交接檔列出的各對應 Spec 路徑>
      git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
      ```
-3. **啟動派工 AI（工頭 Session）**：派工工頭的 Orca 參數見 `rb-flow.yml` 的 `roles.coordinator`：
+4. **啟動派工 AI（工頭 Session）**：派工工頭的 Orca 參數見 `rb-flow.yml` 的 `roles.coordinator`：
    ```bash
-   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定），接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
    ```
 
 ---
@@ -90,7 +92,7 @@
    orca worktree set --worktree current --workspace-status in-progress
    ```
 2. **檢查 `待派工/` 並決定派工策略**：
-   - 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有派工交接檔（忽略 `結束/` 與 `廢棄/`）。
+   - 只讀取啟動 prompt 指定的交接檔清單（`<HandoffList>`）；`待派工/` 裡不在清單上的檔案一律不碰。prompt 沒列清單時停止回報，不自行掃描第一層。
    - 依據交接檔記載的先後相依性（例如 `-a` ➔ `-b` ➔ `-c`），**依序啟動實作 AI**。
 3. **啟動實作 AI（同工作區不同 Session 執行 `rb-tdd`）**：`roles.worker` 決定參數。
    （**不要加** `--keep-open`，讓實作 AI 完成後自動關閉 Session）
@@ -102,10 +104,10 @@
    - 當收到 Orca 的 `worker_done` 喚醒訊息時：
      1. 檢查程式碼是否符合對應 Spec、專案自動化測試是否全綠，並確認已在當前 Worktree 分支 Commit 乾淨。
      2. **歸檔交接檔**：將該筆交接檔從 `待派工/` 移至 `待派工/結束/`（若中途取消則移至 `待派工/廢棄/`）。
-     3. 緊接著啟動下一張子單（如 `-b`），然後再次結束回合等待 Orca 喚醒。
+     3. `<HandoffList>` 還有下一張子單（如 `-b`）就緊接著啟動，然後再次結束回合等待 Orca 喚醒。
    - **3 次 / 2 次熔斷機制**：實作 AI 在單一子單若連續 3 次測試失敗須停手回報；工頭驗收退回重派最多 **2 次**，若達 2 次仍失敗則停止派工，執行 `orca worktree set --worktree current --workspace-status needs-you --unread` 請人類裁決。
 5. **工頭統一執行藍圖同步（`rb-arch-update`）**：
-   - 當所有子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭親自檢查並同步更新 `doc/arch/` 藍圖**並 Commit。
+   - 當 `<HandoffList>` 的子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭親自檢查並同步更新 `doc/arch/` 藍圖**並 Commit。
 6. **另開獨立審核員 AI 產出雙層審查報告（`rb-code-review`）**：`roles.reviewer` 決定參數。
    - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出雙層審查報告（審核員嚴禁改程式碼 Repo）。
    - **完整報告存檔、對話窗貼 400 字摘要，並由人類決定是否重派**：確認完整報告已存至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，**不自動退回重派**，直接在對話窗貼出 400 字內的極簡審查摘要，並將看板更新為 `In review`：

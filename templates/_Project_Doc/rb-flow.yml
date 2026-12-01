@@ -10,6 +10,8 @@
 #   reviewer: --agent opencode --model opencode-go/gemini-4-argon
 # git_naming_language: zh-TW     # 本團隊統一使用繁體中文
 # default_base_branch: master    # 本專案基準分支為 master
+# branch_pattern: "<Version>/work/<TaskName>"   # 本專案分支慣例把版本放最前面
+# version_from_base: "^[^/]+/([^/]+)/"          # 從 BaseBranch 第 2 段取版本號
 # vcs_mode: A                    # 團隊共享模式
 # iron_rules: .opencode/skills/rb-iron-rules/SKILL.md
 # spec_dir: specs/               # 規格放在 repo 根目錄的 specs/

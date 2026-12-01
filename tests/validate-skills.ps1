@@ -86,19 +86,19 @@ $projectReadme = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/README.
 $projectFlow = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/rb-flow.yml"
 
 if ($null -ne $globalReadme) {
-    Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm') "templates/_Global_Doc/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+    Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm' -and $globalReadme -match '--no-parent' -and $globalReadme -match [regex]::Escape('<HandoffList>')) "templates/_Global_Doc/README.md SOP reflects latest rb-implement (--no-parent, <HandoffList>), rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
     Assert-True (($globalReadme -notmatch 'add specs/') -and ($globalReadme -notmatch '--spec-file "specs/') -and ($globalReadme -notmatch '請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README\.md')) "templates/_Global_Doc/README.md SOP locates specs via handoff 'Spec path' (no 'add specs/', no hardcoded --spec-file specs/, coordinator prompt runs rb-implement Step 0)"
 }
 
 if ($null -ne $globalFlow) {
-    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'iron_rules:', 'spec_dir:', 'skills:')
+    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'branch_pattern:', 'version_from_base:', 'iron_rules:', 'spec_dir:', 'skills:')
     $missingKeys = @()
     foreach ($key in $requiredKeys) {
         if ($globalFlow -notmatch ('(?m)' + [regex]::Escape($key))) {
             $missingKeys += $key
         }
     }
-    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, iron_rules, spec_dir, skills)"
+    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, branch_pattern, version_from_base, iron_rules, spec_dir, skills)"
     if ($missingKeys.Count -gt 0) {
         Write-Host "   -> Missing keys: $($missingKeys -join ', ')" -ForegroundColor Yellow
     }
@@ -211,18 +211,23 @@ if ($null -ne $grillContent) {
 $kwBaseBranch = [regex]::Unescape("\u4F86\u6E90\u57FA\u6E96\u5206\u652F")
 $kwPendingDispatch = [regex]::Unescape("\u5F85\u6D3E\u5DE5")
 $kwArchived = [regex]::Unescape("\u7D50\u675F")
+# \u5206\u652F\u985E\u578B (\u5206\u652F\u985E\u578B)
+$kwBranchType = [regex]::Unescape("\u5206\u652F\u985E\u578B")
 $toSpecContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-to-spec/SKILL.md"
 if ($null -ne $toSpecContent) {
     Assert-True ($toSpecContent -match [regex]::Escape($kwBaseBranch) -and $toSpecContent -match 'git branch --show-current') "skills/rb-to-spec/SKILL.md covers Base Branch ($kwBaseBranch) detection rules"
     Assert-True ($toSpecContent -match 'Seams' -and $toSpecContent -match '-a' -and $toSpecContent -match '-b') "skills/rb-to-spec/SKILL.md covers vertical tracer-bullet sub-spec splitting (-a, -b) and Testing Seams confirmation"
     Assert-True ($toSpecContent -match [regex]::Escape('<SpecDir>') -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public <SpecDir> and private $kwPendingDispatch/ handoff file output"
     Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
+    Assert-True ($toSpecContent -match [regex]::Escape($kwBranchType)) "skills/rb-to-spec/SKILL.md handoff template includes branch type ($kwBranchType) field"
 }
 
 Write-Host "`n=== 5. Validate Stage 4 Multi-Agent Implementation, TDD, Arch Update & Code Review Skills ===" -ForegroundColor Cyan
 $implContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-implement/SKILL.md"
 if ($null -ne $implContent) {
     Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match [regex]::Escape([regex]::Unescape("\u5C0D\u61C9 Spec \u8DEF\u5F91"))) "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs by handoff spec path)"
+    Assert-True ($implContent -match [regex]::Escape('--base-branch <BaseBranch>') -and $implContent -match [regex]::Escape('--branch <TaskBranch>') -and $implContent -match '--no-parent' -and $implContent -match 'parentWorktreeId' -and $implContent -match 'branch_pattern' -and $implContent -match 'version_from_base') "skills/rb-implement/SKILL.md creates independent worktree (--base-branch, --branch from branch_pattern/version_from_base, --no-parent) and verifies parentWorktreeId"
+    Assert-True ($implContent -match [regex]::Escape('<HandoffList>') -and $implContent -match [regex]::Escape($kwBranchType)) "skills/rb-implement/SKILL.md scopes the coordinator to an explicit <HandoffList> and reads handoff branch type ($kwBranchType)"
     Assert-True ($implContent -match 'worker-start' -and $implContent -match 'in-progress' -and $implContent -match 'needs-you' -and $implContent -match 'in-review') "skills/rb-implement/SKILL.md covers Step B orchestration, event-driven wake, 2-retry circuit breaker (needs-you), and in-review status"
     Assert-True ($implContent -match 'rb-arch-update' -and $implContent -match 'rb-code-review') "skills/rb-implement/SKILL.md coordinates rb-arch-update and independent rb-code-review worker session"
 }

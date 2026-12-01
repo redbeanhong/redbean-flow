@@ -131,6 +131,7 @@ flowchart TD
   - `roles.coordinator` / `roles.worker` / `roles.reviewer`：各角色 Session 的 Orca 參數（`--agent`、`--model`）。
   - `git_naming_language`：Worktree 命名與 Commit 訊息語言（`zh-TW` / `en`）。
   - `default_base_branch`：`rb-to-spec` 偵測不到分支時的 fallback。
+  - `branch_pattern` / `version_from_base`：`rb-implement` 組派工分支名稱的格式（預設 `<Type>/<Version>/<TaskName>`）與從 BaseBranch 擷取版本段的 regex（預設 `^rel/([^/]+)/`）；BaseBranch 是 `default_base_branch` 時不帶版本段。
   - `vcs_mode`：`A`（團隊共享）或 `B`（`.git/info/exclude` 本地隱身），一律寫在專案設定。
   - `iron_rules` / `spec_dir`：鐵則與正式規格的位置，相對於專案 repo 根目錄。
 - **`skills.*` 的 `default` 與 `extend`**：

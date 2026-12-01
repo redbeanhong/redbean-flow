@@ -57,7 +57,7 @@ description: 當開發者要將一個現有或新建立的 Git 程式碼儲存�
 
 1. 詢問使用者：「**全部跟全域，還是逐項設定？**」
    - **全部跟全域**：專案 `rb-flow.yml` 只寫專案層級的 `vcs_mode`。
-   - **逐項設定**：依序詢問 `roles.*`、`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills.*`；每個值先顯示全域目前值，使用者沒改就略過。**只寫差異**：只把和全域不同的值寫進 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（`roles`、`skills` 以子鍵為單位），`vcs_mode` 為專案層級一律寫入。
+   - **逐項設定**：依序詢問 `roles.*`、`git_naming_language`、`default_base_branch`、`branch_pattern`、`version_from_base`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills.*`；每個值先顯示全域目前值，使用者沒改就略過。**只寫差異**：只把和全域不同的值寫進 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（`roles`、`skills` 以子鍵為單位），`vcs_mode` 為專案層級一律寫入。
 2. 覆蓋值旁用 `#` 註解寫明原因；未覆蓋的鍵不寫入，代表一律沿用全域值。
 
 - **完成條件（Completion Criterion）**：已確認工作區是 v1 遷移或 v2 新設定；專案 `rb-flow.yml` 只含與全域不同的鍵（`vcs_mode` 一律寫入），且遷移情境已展示 Diff 並取得使用者同意。

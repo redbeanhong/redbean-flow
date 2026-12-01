@@ -57,12 +57,13 @@ description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）�
 3. **向使用者展示拆單提案（寫檔前確認關卡）**：
    向使用者清晰列出以下摘要並等待確認：
    - **來源基準分支 (`Base Branch`)**：`<BaseBranch>`
+   - **分支類型**：`feat`／`fix`／`refactor`／`doc`……（整個任務一個值，供 `rb-implement` 套 `branch_pattern` 組任務分支名稱）
    - **子單清單與相依順序（Blocked by）**：
      - `YYYY-MM-DD-<摘要>-a`：子單定位、預計修改範圍、**Testing Seam**、相依性（無，可立即開始）
      - `YYYY-MM-DD-<摘要>-b`：子單定位、預計修改範圍、**Testing Seam**、相依性（需等待 `-a` 完成）
    - **是否需要同步產出 ADR（`doc/arch/adr/NNNN-<標題>.md`）**：若有重大且難逆轉的架構取捨則一併列出。
 
-- **完成條件（Completion Criterion）**：已向使用者展示「來源基準分支 + 垂直子單清單（`-a`, `-b`...）+ 各單 Testing Seams + 相依順序」，並取得使用者明確同意。
+- **完成條件（Completion Criterion）**：已向使用者展示「來源基準分支 + 分支類型 + 垂直子單清單（`-a`, `-b`...）+ 各單 Testing Seams + 相依順序」，並取得使用者明確同意。
 
 ---
 
@@ -87,13 +88,14 @@ description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）�
 ### 2. 個人工作區待派工交接檔：`<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-<子單代號>.md`
 在個人工作區 `待派工/` 目錄下，為每一張 Spec **一對一**建立對應的派工交接檔（供階段 4 工頭 `rb-implement` 讀取調度）。
 
-每份交接檔**必填以下四大欄位**：
+每份交接檔**必填以下五大欄位**：
 
 ```markdown
 # 派工交接單：YYYY-MM-DD-<摘要>-a
 
 - **對應 Spec 路徑**：`<SpecDir>/YYYY-MM-DD-<摘要>-a.md`（相對於 repo 根目錄的完整路徑，含子資料夾；此欄位是下游技能定位規格的唯一來源）
 - **來源基準分支 (Base Branch)**：`<BaseBranch>`
+- **分支類型**：`feat`（同一任務的各子單填同一個值）
 - **與其他子單的先後相依性**：無（第一張子單，可立即派工） / 需等待 `YYYY-MM-DD-<摘要>-a` 完成後執行
 
 ---
@@ -113,7 +115,7 @@ description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）�
 ### 3. 架構決策紀錄（選配）：`doc/arch/adr/NNNN-<決策標題>.md`
 - 若本次拷問中有拍板「重大且難逆轉的技術選型或架構取捨」，在 `doc/arch/adr/` 下建立編號遞增的 ADR 文件（包含 `Status`、`Context`、`Decision`、`Consequences`）。若屬一般功能開發則略過。
 
-- **完成條件（Completion Criterion）**：所有子單的 `<SpecDir>` 規格檔與一對一對應的 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-*.md` 皆已寫入磁碟，且每份交接檔皆正確填寫 `對應 Spec 路徑`（相對於 repo 根目錄的完整路徑）、`來源基準分支 (Base Branch)`、`任務重點與驗收條件` 與 `先後相依性`。
+- **完成條件（Completion Criterion）**：所有子單的 `<SpecDir>` 規格檔與一對一對應的 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-*.md` 皆已寫入磁碟，且每份交接檔皆正確填寫 `對應 Spec 路徑`（相對於 repo 根目錄的完整路徑）、`來源基準分支 (Base Branch)`、`分支類型`、`任務重點與驗收條件` 與 `先後相依性`。
 
 ---
 

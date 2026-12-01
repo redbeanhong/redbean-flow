@@ -29,17 +29,26 @@ description: 當使用者在討論基地說出「派工」，或當新 Worktree 
 
 當使用者在討論基地完成 `rb-to-spec` 並說出「**派工**」時，討論基地的 AI 依序執行以下 4 個動作：
 
-### 1. 讀取 `待派工/` 交接檔並確認 `來源基準分支 (Base Branch)`
-- 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有派工交接檔（`YYYY-MM-DD-<摘要>-*.md`，忽略 `結束/` 與 `廢棄/`）。
-- 檢查交接檔內記載的 `來源基準分支 (Base Branch)`（例如 `master` 或 `rel/2.0/master`）；若未填寫則以討論基地當前分支（`git branch --show-current`）為準。
-- 確認討論基地當前所在分支與 `<BaseBranch>` 一致（若不一致，先確保基於 `<BaseBranch>` 建立新 Worktree）。
+### 1. 確定本次的交接檔清單並確認 `來源基準分支 (Base Branch)`
+- **確定交接檔清單 `<HandoffList>`**：以這次 `rb-to-spec` 產出的 `YYYY-MM-DD-<摘要>-*.md`（`<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層，忽略 `結束/` 與 `廢棄/`）為準，依子單代號排序（`-a` ➔ `-b` ➔ `-c`）。第一層有其他任務的交接檔時，列出來提醒使用者，但不納入；分不出哪一組是這次的任務時，列出各組請使用者指定。
+- 檢查交接檔內記載的 `來源基準分支 (Base Branch)`（例如 `master` 或 `rel/2.0/master`）；若未填寫則以討論基地當前分支（`git branch --show-current`）為準。`<BaseBranch>` 一律用本地分支名，不自動加 `origin/`（本地分支可能有尚未 push 的 commit）。
+- 讀取交接檔的 `分支類型` 欄位作為 `<Type>`（例如 `feat`、`fix`、`refactor`）；未填寫時停止並回報，請使用者補上。
 
 ### 2. 建立隔離的任務 Worktree
-依照 Step 0 解析出的 `<GitNamingLanguage>`（Worktree 與 Commit 訊息語言，預設 `zh-TW` 時直接使用中文任務摘要作為 `<任務名稱>`），執行 Orca Worktree 建立指令：
-```bash
-orca worktree create --name <任務名稱> --json
-```
-從回傳的 JSON 解析出新 Worktree 絕對路徑 `<NewWorktreePath>`。
+1. **組出 `<TaskBranch>`**：依照 Step 0 解析出的 `<GitNamingLanguage>`（Worktree 與 Commit 訊息語言，預設 `zh-TW` 時直接使用中文任務摘要作為 `<任務名稱>`），套用合併後設定的 `branch_pattern` 與 `version_from_base`：
+   - `<TaskName>` 為 `<任務名稱>`；`<Type>` 取自第 1 步。
+   - `<Version>`：`<BaseBranch>` 等於 `<DefaultBaseBranch>` 時為空；否則以 `version_from_base`（regex）比對 `<BaseBranch>`，取第 1 個 capture group，沒有命中時為空，並在派工回報明列實際分支名稱請使用者確認。
+   - `<Version>` 為空時，把 `<Version>` 連同相鄰的一個 `/` 一起移除（例如 `<Type>/<Version>/<TaskName>` ➔ `feat/報表樞紐`），不產生 `feat//報表樞紐`。
+   - `branch_pattern` 未設定或不含 `<TaskName>`、`version_from_base` 未設定或不是合法 regex：停止並回報，不退回預設值。
+2. **建立 Worktree**：`--no-parent` 一律加上，不從 cwd 推斷父子關係；版本歸屬由分支名稱的版本段表達。`<Version>` 不為空時，`--name` 前加 `[<Version>] `，方便在 Orca 側邊欄分辨版本：
+   ```bash
+   orca worktree create --name <任務名稱> --base-branch <BaseBranch> --branch <TaskBranch> --no-parent --json
+   ```
+3. **檢查回傳 JSON**：
+   - `parentWorktreeId` 必須為空。
+   - `branch` 必須是 `refs/heads/<TaskBranch>`（分支名已被占用時 Orca 會自動加數字後綴，此時也算不符）。
+   - 任一項不符：停止並回報實際值，不自動 `orca worktree rm` 重建。
+4. 從回傳的 JSON 解析出新 Worktree 絕對路徑 `<NewWorktreePath>`。
 
 ### 3. 依交接檔的「對應 Spec 路徑」搬移規格至新 Worktree 並 Commit
 - 依每份交接檔記載的「對應 Spec 路徑」（相對於 repo 根目錄的完整路徑），將討論基地剛產出的規格檔移動（Move）至 `<NewWorktreePath>` 下的同一相對路徑（需要時建立子資料夾），保持討論基地工作區乾淨。
@@ -52,10 +61,10 @@ orca worktree create --name <任務名稱> --json
 ### 4. 啟動新 Worktree 的派工工頭（Coordinator）Session
 使用 Step 0 解析出的派工工頭 Orca 參數 `<CoordinatorAgentArgs>`，啟動派工工頭 Session：
 ```bash
-orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定），接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
 ```
 
-- **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於 `<BaseBranch>` 建立完成，交接檔列出的各「對應 Spec 路徑」已移入新 Worktree 的同一相對路徑（討論基地無殘留未提交的該批 Spec），且派工工頭 Session 已成功啟動。
+- **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於本地 `<BaseBranch>` 建立完成，且回傳 JSON 的 `parentWorktreeId` 為空、`branch` 為 `refs/heads/<TaskBranch>`；`<HandoffList>` 列出的各「對應 Spec 路徑」已移入新 Worktree 的同一相對路徑（討論基地無殘留未提交的該批 Spec）；派工工頭 Session 已啟動，且 prompt 已明列 `<HandoffList>`。
 
 ---
 
@@ -68,9 +77,9 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
    ```bash
    orca worktree set --worktree current --workspace-status in-progress
    ```
-2. 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有交接檔（`YYYY-MM-DD-<摘要>-a.md`、`-b.md`...），確認每張子單的先後相依順序（`-a` ➔ `-b` ➔ `-c`）與各交接檔記載的「對應 Spec 路徑」。
+2. 只讀取啟動 prompt 指定的交接檔清單 `<HandoffList>`（位於 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/`），確認每張子單的先後相依順序（`-a` ➔ `-b` ➔ `-c`）與各交接檔記載的「對應 Spec 路徑」。`待派工/` 裡不在清單上的檔案一律不讀、不派、不移動。prompt 沒有列出清單時，停止並回報，不自行掃描第一層。
 
-- **完成條件（Completion Criterion）**：Worktree 看板狀態已更新為 `in-progress`，且工頭已掌握所有待派工子單的執行順序與對應 Spec 路徑。
+- **完成條件（Completion Criterion）**：Worktree 看板狀態已更新為 `in-progress`，且工頭已掌握 `<HandoffList>` 每張子單的執行順序與對應 Spec 路徑。
 
 ---
 
@@ -102,8 +111,8 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
    - **版控驗收**：執行 `git status --porcelain` 與 `git log -1 --oneline`，確認所有程式碼與測試變更皆已 Commit 乾淨。
 2. **分支處理 A——驗收通過**：
    - 將該張已完成的交接檔從 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-<子單代號>.md` 移動歸檔至 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/結束/`。
-   - 若 `待派工/` 第一層仍有下一張子單（例如 `-b`），立即回到 **Step B2** 啟動下一張子單的實作 AI，並再次結束回合等待喚醒。
-   - 若所有子單皆已移入 `待派工/結束/`，進入 **Step B4**。
+   - 若 `<HandoffList>` 仍有下一張子單（例如 `-b`）未移入 `待派工/結束/`，立即回到 **Step B2** 啟動下一張子單的實作 AI，並再次結束回合等待喚醒。
+   - 若 `<HandoffList>` 的子單皆已移入 `待派工/結束/`，進入 **Step B4**（第一層其他任務的交接檔不影響判斷）。
 3. **分支處理 B——驗收未過或實作 AI 觸發 3 次失敗熔斷（工頭 2 次退回熔斷機制）**：
    - 若實作 AI 回報觸發了「單一子單 3 次連續測試失敗熔斷」，或工頭驗收發現測試紅燈 / 漏做規格 / 未 Commit：
    - 工頭附上具體失敗原因與修正指引，最多退回重派 **2 次**（每次重派同樣遵守事件喚醒鐵律，啟動後立刻結束回合）。
@@ -112,7 +121,7 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
      orca worktree set --worktree current --workspace-status needs-you --unread
      ```
 
-- **完成條件（Completion Criterion）**：所有子單皆已通過測試與 Git 乾淨度驗收，且對應交接檔已全數移入 `待派工/結束/`（第一層 `待派工/` 已無該任務的待辦交接檔）；或者在退回達 2 次仍失敗時已切為 `needs-you` 停機交由人類裁決。
+- **完成條件（Completion Criterion）**：`<HandoffList>` 的子單皆已通過測試與 Git 乾淨度驗收，且對應交接檔已全數移入 `待派工/結束/`；或者在退回達 2 次仍失敗時已切為 `needs-you` 停機交由人類裁決。
 
 ---
 
