@@ -1,0 +1,32 @@
+# 全域設定（schema v1）：<WorkspaceRoot>/_Global_Doc/rb-flow.yml
+# 本檔包含全部鍵，為所有專案的預設值。
+# 專案設定（<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml）只需寫要覆蓋的鍵。
+# 合併規則：專案值逐鍵覆蓋全域值；roles、skills 底下以子鍵為單位覆蓋。
+# 設定有誤時應停止並回報，不自動退回預設值。
+
+roles:
+  # Orca 啟動各角色 Session 的參數（--agent、--model；使用 --agent opencode 時不支援 --effort）
+  coordinator: <CoordinatorAgentArgs>
+  worker: <WorkerAgentArgs>
+  reviewer: <ReviewerAgentArgs>
+
+git_naming_language: zh-TW      # zh-TW | en
+default_base_branch: master     # rb-to-spec 偵測不到分支時的 fallback
+vcs_mode: A                     # A（團隊共享）| B（.git/info/exclude 本地隱身）；只在專案設定有意義
+iron_rules: .opencode/skills/rb-iron-rules/SKILL.md   # 相對於專案 repo 根目錄
+spec_dir: specs/                # 正式規格根目錄，相對於專案 repo 根目錄
+
+skills:
+  # 每支技能一行；mode 合法值只有 default、extend；use 只能是單一路徑
+  rb-root-init: { mode: default }
+  rb-project-init: { mode: default }
+  rb-draft: { mode: default }
+  rb-grill: { mode: default }
+  rb-to-spec: { mode: default }
+  rb-implement: { mode: default }
+  rb-tdd: { mode: default }
+  rb-arch-update: { mode: default }
+  rb-code-review: { mode: default }
+  rb-quick: { mode: default }
+  rb-merge: { mode: default }
+  rb-cleanup: { mode: default }

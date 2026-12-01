@@ -1,0 +1,18 @@
+# 專案設定：<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml
+# 只寫要覆蓋「全域 _Global_Doc/rb-flow.yml」的鍵；未寫的鍵一律沿用全域值。
+# 合併規則：專案值逐鍵覆蓋全域值；roles、skills 底下以子鍵為單位覆蓋。
+# 鼓勵在覆蓋值旁用 # 註解寫明覆蓋原因。
+#
+# 以下是示範，全部註解起來代表「本專案不覆蓋任何值」：
+#
+# roles:
+#   # 只換審核員，其他角色仍用全域
+#   reviewer: --agent opencode --model opencode-go/gemini-4-argon
+# git_naming_language: zh-TW     # 本團隊統一使用繁體中文
+# default_base_branch: master    # 本專案基準分支為 master
+# vcs_mode: A                    # 團隊共享模式
+# iron_rules: .opencode/skills/rb-iron-rules/SKILL.md
+# spec_dir: specs/               # 規格放在 repo 根目錄的 specs/
+# skills:
+#   # 以專案自己的 TDD 規則檔擴充原版骨架（只能加規則，不能改步驟與產出物）
+#   rb-tdd: { mode: extend, use: .opencode/skills/rb-tdd/SKILL.md }

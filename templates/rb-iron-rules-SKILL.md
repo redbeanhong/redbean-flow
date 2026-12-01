@@ -13,7 +13,7 @@ description: <ProjectName> 專案開發鐵則、命名與架構規範、禁止�
 
 1. **溝通與文件語言**：所有文件、註解、Spec 與討論一律使用**繁體中文**。
 2. **Worktree 命名與 Git Commit 訊息語言（`<GitNamingLanguage>`，預設：繁體中文）**：
-   - 依據 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 的語言配置（預設為**繁體中文**），建立 Orca Worktree（`orca worktree create --name <任務名稱>`）與撰寫 Git Commit 訊息時，優先使用指定的語言。
+   - 依據 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml` 的 `git_naming_language`（預設為**繁體中文**），建立 Orca Worktree（`orca worktree create --name <任務名稱>`）與撰寫 Git Commit 訊息時，優先使用指定的語言。
    - **繁體中文 Commit 格式規範**：`<type>: <繁體中文簡明描述>`（例如：`feat: 實作快速通道與收尾技能`、`doc: 新增架構設計規格檔`、`fix: 修正路徑驗證問題`）。
 3. **既有慣例優先**：修改或新增程式碼時，保持與周圍程式碼一致的目錄結構、命名風格（Naming Convention）、錯誤處理與型別定義。
 4. **保護既有變更**：遇到不熟悉的檔案或未提交變更，先查明脈絡，禁止未經確認直接刪除或覆寫。

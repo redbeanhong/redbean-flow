@@ -3,6 +3,22 @@ name: rb-merge
 description: 當使用者在任務 Worktree 驗收測試完成並下達口令「合併回主分支 / 合併」時使用（階段 5）。負責確認來源基準分支（<BaseBranch>）與兩邊工作區乾淨狀態，先在「任務 Worktree」執行 git merge <BaseBranch> 反向同步最新主分支，若有衝突依 Matt Pocock resolving-merge-conflicts 五步法解衝突並重新執行專案自動化測試至全綠；確認無誤後才切換至 <BaseWorktreePath> 的 <BaseBranch> 執行 git merge --no-ff <TaskBranch>，最後將看板設為 completed，並嚴禁自動執行 git push（交由人類做最後檢查並自行 push）。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-merge`：先反向同步解衝突、再 `--no-ff` 合併回基準分支技能（階段 5）
 
 本技能吸收 Matt Pocock `resolving-merge-conflicts` 五步解衝突精神，採用**「先在任務 Worktree 合入最新 `<BaseBranch>` 解衝突並跑測試 ➔ 再到 `<BaseBranch>` 執行 `--no-ff` 合併」**的雙向安全合併流程，確保主分支（Base Branch）永遠不會成為解衝突的試驗場，且保留清晰的任務合併軌跡。
@@ -40,8 +56,8 @@ description: 當使用者在任務 Worktree 驗收測試完成並下達口令「
    ```
 2. **衝突處理規範（吸收 Matt Pocock `resolving-merge-conflicts` 五步法）**：
    若 `git merge "<BaseBranch>"` 發生衝突（Conflict），嚴格依序執行以下五步法：
-   - **第 1 步（檢視衝突與雙方歷史意圖）**：執行 `git status` 列出所有衝突檔案，並透過 `git log --merge -p` 檢視 `<BaseBranch>` 與 `<TaskBranch>` 雙方提交的原始設計意圖與對應 `specs/`。
-   - **第 2 步（逐塊解衝突並保留雙方意圖）**：逐一打開衝突檔案比對 `<<<<<<<`、`=======`、`>>>>>>>` 區塊。**優先同時整合並保留雙方的有效變更**；若雙方邏輯互斥不相容，以本次任務規格（`specs/`）目標為準並在對話中清楚註明取捨理由。
+   - **第 1 步（檢視衝突與雙方歷史意圖）**：執行 `git status` 列出所有衝突檔案，並透過 `git log --merge -p` 檢視 `<BaseBranch>` 與 `<TaskBranch>` 雙方提交的原始設計意圖與對應各 Spec。
+   - **第 2 步（逐塊解衝突並保留雙方意圖）**：逐一打開衝突檔案比對 `<<<<<<<`、`=======`、`>>>>>>>` 區塊。**優先同時整合並保留雙方的有效變更**；若雙方邏輯互斥不相容，以本次任務規格目標為準並在對話中清楚註明取捨理由。
    - **第 3 步（嚴禁發明新行為與嚴禁 `--abort`）**：解衝突期間**禁止順手重構或發明雙方皆未定義的新行為**，且**嚴禁執行 `git merge --abort` 逃避衝突**（除非遭遇不可逆的環境損毀需請人類介入）。
    - **第 4 步（確認無殘留衝突標記並完成索引暫存）**：確認所有檔案皆已無 `<<<<<<<` / `=======` / `>>>>>>>` 殘留標記，執行 `git add` 標記已解決。
    - **第 5 步（強制重跑專案自動化檢查與測試）**：**只要本次 merge 有合入 `<BaseBranch>` 的新 commit 或解過任何衝突**，必須在 `<TaskWorktreePath>` **重新執行專案自動化測試指令**（如 `powershell -NoProfile -File ./tests/validate-skills.ps1`），修復任何因合併造成的語意或測試損壞，直到測試 **100% 全綠** 並完成 Merge Commit。

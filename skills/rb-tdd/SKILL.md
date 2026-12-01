@@ -1,11 +1,27 @@
 ---
 name: rb-tdd
-description: 當實作 AI（Worker）被工頭派發子單（specs/YYYY-MM-DD-<摘要>-x.md）進行程式碼與測試開發時使用。吸收 Matt Pocock tdd 精神，強制僅在預先約定的公開介面（Testing Seams）撰寫測試、採用垂直紅綠燈切片（Vertical slices：Red -> Green -> Refactor）、嚴禁三大測試反模式（Implementation-coupled、Tautological、Horizontal slicing），並落實「單一子單連續 3 次測試失敗熔斷機制（Circuit Breaker）」。只負責寫程式與測試，不負責修改 doc/arch/ 藍圖。
+description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的「對應 Spec 路徑」）進行程式碼與測試開發時使用。吸收 Matt Pocock tdd 精神，強制僅在預先約定的公開介面（Testing Seams）撰寫測試、採用垂直紅綠燈切片（Vertical slices：Red -> Green -> Refactor）、嚴禁三大測試反模式（Implementation-coupled、Tautological、Horizontal slicing），並落實「單一子單連續 3 次測試失敗熔斷機制（Circuit Breaker）」。只負責寫程式與測試，不負責修改 doc/arch/ 藍圖。
 ---
+
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
 
 # `rb-tdd`：實作 AI 紅綠燈測試驅動開發與 3 次失敗熔斷技能（階段 4a）
 
-本技能吸收高品質測試驅動開發（Matt Pocock `tdd`）核心原則，專供**實作 AI（Worker）**在執行單一子單（`specs/YYYY-MM-DD-<摘要>-x.md`）時使用。
+本技能吸收高品質測試驅動開發（Matt Pocock `tdd`）核心原則，專供**實作 AI（Worker）**在執行單一子單（交接檔記載的「對應 Spec 路徑」）時使用。
 
 - **角色邊界鐵律**：實作 AI **只負責依照被指派的子單 Spec 撰寫程式碼與自動化測試，嚴禁自行修改 `doc/arch/` 架構藍圖**（架構藍圖由派工工頭在所有子單完成後統一透過 `rb-arch-update` 更新）。
 
@@ -15,15 +31,15 @@ description: 當實作 AI（Worker）被工頭派發子單（specs/YYYY-MM-DD-<�
 
 在動手寫任何一行測試或產品程式碼前，必須先讀取以下三份文件：
 
-1. **專案鐵則**：`.opencode/skills/rb-iron-rules/SKILL.md`（掌握語言规范、命名慣例與專案自動化測試指令）。
+1. **專案鐵則**：`<IronRules>`（Step 0 解析出的鐵則路徑；掌握語言规范、命名慣例與專案自動化測試指令）。
 2. **架構藍圖**：`doc/arch/README.md`（掌握現有目錄結構與模組邊界，避免重複造輪子或放錯目錄）。
-3. **本次被指派的子單規格**：`specs/YYYY-MM-DD-<摘要>-<子單代號>.md`（確認 `Implementation Decisions`、`Testing Decisions` 中的 **Testing Seam** 與 `Out of Scope`）。
+3. **本次被指派的子單規格**：`<對應 Spec 路徑>`（交接檔或工頭 prompt 指定的路徑，不得自行以 `specs/` 推導；確認 `Implementation Decisions`、`Testing Decisions` 中的 **Testing Seam** 與 `Out of Scope`）。
 
 ### 僅在預先約定的 Seams 寫測試（Test Only at Pre-agreed Seams）
 - **Testing Seam** 是指子單 Spec 中明確指定的**公開介面測試邊界**（例如：公開 CLI 指令、HTTP Endpoint、公開模組/Service 入口函式、或自動化驗證腳本）。
 - 所有自動化測試**只能透過這些預先約定的公開 Seams 驗證外部可觀測行為（Observable Behavior）**，讓內部結構保有自由重構的彈性。
 
-- **完成條件（Completion Criterion）**：已讀取 `rb-iron-rules`、`doc/arch/README.md` 與本次子單 Spec，並能明確指出本子單的預定 **Testing Seam**、自動化測試執行指令與 `Out of Scope` 邊界。
+- **完成條件（Completion Criterion）**：已讀取 `<IronRules>`、`doc/arch/README.md` 與本次子單 Spec，並能明確指出本子單的預定 **Testing Seam**、自動化測試執行指令與 `Out of Scope` 邊界。
 
 ---
 
@@ -73,7 +89,7 @@ description: 當實作 AI（Worker）被工頭派發子單（specs/YYYY-MM-DD-<�
 當子單所有垂直切片皆開發完畢後，執行收尾驗證：
 
 1. **執行專案自動化測試**：
-   - 執行子單 Testing Seam 與 `.opencode/skills/rb-iron-rules/SKILL.md` 規定的自動化測試指令（例如 `powershell -NoProfile -File ./tests/validate-skills.ps1`），確認 **0 失敗（Exit Code `0`）**。
+   - 執行子單 Testing Seam 與 `<IronRules>` 規定的自動化測試指令（例如 `powershell -NoProfile -File ./tests/validate-skills.ps1`），確認 **0 失敗（Exit Code `0`）**。
 2. **檢查變更範圍（Scope Check）**：
    - 執行 `git status` 與 `git diff`，確認沒有修改到 `Out of Scope` 的檔案，也沒有誤改 `doc/arch/` 藍圖。
 3. **執行 Git Commit**：

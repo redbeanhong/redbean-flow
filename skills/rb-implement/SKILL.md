@@ -1,7 +1,23 @@
 ---
 name: rb-implement
-description: 當使用者在討論基地說出「派工」，或當新 Worktree 的派工工頭（Coordinator）Session 被啟動時使用。負責基於交接檔的「來源基準分支 (Base Branch)」建立隔離 Worktree、搬移並 Commit specs/、啟動工頭 Session；工頭依相依順序（-a -> -b...）派發 rb-tdd 給實作 AI，嚴守「Orca 事件喚醒鐵律（禁止輪詢/sleep）」與「2 次退回熔斷機制」，全部子單完成並歸檔至 待派工/結束/ 後，由工頭統一執行一次 rb-arch-update 更新藍圖，最後另開獨立審核員 Session 執行 rb-code-review 並將 400 字審查包直接交由人類裁決（in-review）。
+description: 當使用者在討論基地說出「派工」，或當新 Worktree 的派工工頭（Coordinator）Session 被啟動時使用。負責基於交接檔的「來源基準分支 (Base Branch)」建立隔離 Worktree、依交接檔的「對應 Spec 路徑」搬移並 Commit 規格、啟動工頭 Session；工頭依相依順序（-a -> -b...）派發 rb-tdd 給實作 AI，嚴守「Orca 事件喚醒鐵律（禁止輪詢/sleep）」與「2 次退回熔斷機制」，全部子單完成並歸檔至 待派工/結束/ 後，由工頭統一執行一次 rb-arch-update 更新藍圖，最後另開獨立審核員 Session 執行 rb-code-review 並將 400 字審查包直接交由人類裁決（in-review）。
 ---
+
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
 
 # `rb-implement`：多代理工頭派工與編排技能（階段 4）
 
@@ -19,27 +35,27 @@ description: 當使用者在討論基地說出「派工」，或當新 Worktree 
 - 確認討論基地當前所在分支與 `<BaseBranch>` 一致（若不一致，先確保基於 `<BaseBranch>` 建立新 Worktree）。
 
 ### 2. 建立隔離的任務 Worktree
-依照 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 設定的 Worktree 與 Commit 語言（預設為**繁體中文**，直接使用中文任務摘要作為 `<任務名稱>`），執行 Orca Worktree 建立指令：
+依照 Step 0 解析出的 `<GitNamingLanguage>`（Worktree 與 Commit 訊息語言，預設 `zh-TW` 時直接使用中文任務摘要作為 `<任務名稱>`），執行 Orca Worktree 建立指令：
 ```bash
 orca worktree create --name <任務名稱> --json
 ```
 從回傳的 JSON 解析出新 Worktree 絕對路徑 `<NewWorktreePath>`。
 
-### 3. 搬移 `specs/YYYY-MM-DD-<摘要>-*.md` 至新 Worktree 並 Commit
-- 將討論基地剛產出的 `specs/YYYY-MM-DD-<摘要>-*.md` 移動（Move）至 `<NewWorktreePath>/specs/`，保持討論基地工作區乾淨。
-- 在 `<NewWorktreePath>` 依專案設定的 Commit 語言（預設繁體中文 `doc: ...`）將正式規格 Commit 入任務分支（若專案為模式 B 本地隱身模式，`.git/info/exclude` 已生效，則按專案規範保留於新 Worktree 或加 `-f` 本地提交、不強制推遠端）：
+### 3. 依交接檔的「對應 Spec 路徑」搬移規格至新 Worktree 並 Commit
+- 依每份交接檔記載的「對應 Spec 路徑」（相對於 repo 根目錄的完整路徑），將討論基地剛產出的規格檔移動（Move）至 `<NewWorktreePath>` 下的同一相對路徑（需要時建立子資料夾），保持討論基地工作區乾淨。
+- 在 `<NewWorktreePath>` 依 `<GitNamingLanguage>` 的 Commit 語言（預設 `zh-TW` 為 `doc: ...`）將正式規格 Commit 入任務分支（若專案的 `<VcsMode>` 為模式 B 本地隱身模式，`.git/info/exclude` 已生效，則按專案規範保留於新 Worktree 或加 `-f` 本地提交、不強制推遠端）：
   ```bash
-  git -C "<NewWorktreePath>" add specs/
+  git -C "<NewWorktreePath>" add <交接檔列出的各對應 Spec 路徑>
   git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
   ```
 
 ### 4. 啟動新 Worktree 的派工工頭（Coordinator）Session
-讀取 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 中的派工工頭參數配置（`<CoordinatorAgentArgs>`），啟動派工工頭 Session：
+使用 Step 0 解析出的派工工頭 Orca 參數 `<CoordinatorAgentArgs>`，啟動派工工頭 Session：
 ```bash
-orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README.md 與 rb-implement 技能，接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定），接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
 ```
 
-- **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於 `<BaseBranch>` 建立完成，`specs/YYYY-MM-DD-<摘要>-*.md` 已移入新 Worktree（討論基地無殘留未提交的該批 Spec），且派工工頭 Session 已成功啟動。
+- **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於 `<BaseBranch>` 建立完成，交接檔列出的各「對應 Spec 路徑」已移入新 Worktree 的同一相對路徑（討論基地無殘留未提交的該批 Spec），且派工工頭 Session 已成功啟動。
 
 ---
 
@@ -52,7 +68,7 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
    ```bash
    orca worktree set --worktree current --workspace-status in-progress
    ```
-2. 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有交接檔（`YYYY-MM-DD-<摘要>-a.md`、`-b.md`...），確認每張子單的先後相依順序（`-a` ➔ `-b` ➔ `-c`）與對應的 `specs/YYYY-MM-DD-<摘要>-*.md` 路徑。
+2. 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` 第一層的所有交接檔（`YYYY-MM-DD-<摘要>-a.md`、`-b.md`...），確認每張子單的先後相依順序（`-a` ➔ `-b` ➔ `-c`）與各交接檔記載的「對應 Spec 路徑」。
 
 - **完成條件（Completion Criterion）**：Worktree 看板狀態已更新為 `in-progress`，且工頭已掌握所有待派工子單的執行順序與對應 Spec 路徑。
 
@@ -61,10 +77,10 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
 ### Step B2：依序啟動實作 AI（執行 `rb-tdd`）與「Orca 事件喚醒鐵律」
 
 1. **派發當前順位的子單給實作 AI（Worker）**：
-   依照 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 的實作工程師配置（`<WorkerAgentArgs>`），透過 `orca orchestration worker-start` 在當前 Worktree 啟動實作 AI 執行 `rb-tdd`：
+   使用 Step 0 解析出的實作工程師 Orca 參數 `<WorkerAgentArgs>`，透過 `orca orchestration worker-start` 在當前 Worktree 啟動實作 AI 執行 `rb-tdd`：
    - **重要參數限制**：**不要加 `--keep-open`**（讓實作 AI 完成後自動收合 Session）；若使用 `--agent opencode2` 等不支援在啟動時附帶 `--model` / `--effort` 的旗標組合，則省略不支援的參數。
    ```bash
-   orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "<子單代號與標題>" --spec-file "specs/YYYY-MM-DD-<摘要>-<子單代號>.md"
+   orca orchestration worker-start --environment local --worktree current <WorkerAgentArgs> --task-title "<子單代號與標題>" --spec-file "<交接檔的對應 Spec 路徑>"
    ```
    *(若使用 `--spec` 傳入補充指令，請明確要求實作 AI 載入並嚴格遵循 `rb-tdd` 技能：僅在約定 Seams 寫測試、遵守 3 次連續失敗熔斷機制、且不要修改 `doc/arch/` 藍圖)*
 
@@ -117,7 +133,7 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
 藍圖同步完成後，工頭**不得自己兼任最終 Code Review**，必須透過 `orca orchestration worker-start` 另開一個**全新的獨立審核員 AI Session** 執行 `rb-code-review`：
 
 ```bash
-orca orchestration worker-start --environment local --worktree current --agent <agent> --task-title "最終唯讀三軸總審核 (rb-code-review)" --spec "請載入並嚴格執行 rb-code-review 技能（含讀取同目錄 smells.md）。針對 git diff <BaseBranch>...HEAD 與 specs/YYYY-MM-DD-<摘要>-*.md 進行強制唯讀的三軸快篩（規格達成度 / 專案鐵則與壞味道 / 資安與致命風險），嚴禁修改任何專案檔案或執行 git commit，將『Part 1：400 字內一頁式極簡審查包（摘要）』與『Part 2：詳細問題清單（含檔案位置、行號、嚴重程度與具體建議）』完整寫入 <WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md，完成後透過 worker_done 回傳 400 字以內的『一頁式極簡審查包（摘要）』。"
+orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核 (rb-code-review)" --spec "請載入並嚴格執行 rb-code-review 技能（含讀取同目錄 smells.md）。針對 git diff <BaseBranch>...HEAD 與交接檔列出的各「對應 Spec 路徑」進行強制唯讀的三軸快篩（規格達成度 / 專案鐵則與壞味道 / 資安與致命風險），嚴禁修改任何專案檔案或執行 git commit，將『Part 1：400 字內一頁式極簡審查包（摘要）』與『Part 2：詳細問題清單（含檔案位置、行號、嚴重程度與具體建議）』完整寫入 <WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md，完成後透過 worker_done 回傳 400 字以內的『一頁式極簡審查包（摘要）』。"
 ```
 
 - **遵守事件喚醒鐵律**：啟動獨立審核員 Session 後，工頭**立刻結束當前對話回合（End your turn）**，等待審核員呼叫 `worker_done` 喚醒工頭。

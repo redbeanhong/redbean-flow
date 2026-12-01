@@ -3,9 +3,25 @@ name: rb-root-init
 description: 當開發者在新電腦或新工作站首次設定 redbean-flow，或需要重新配置全域個人工作區 (<WorkspaceRoot>)、四大角色預設 AI Agent/模型與跨 Agent 全域技能目錄連結 (Junction/Symlink) 時使用。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-root-init`：全域工作站初始化技能
 
-本技能引導使用者完成 `redbean-flow` 的全域工作站初始化，包含設定個人工作區根目錄、四大角色預設模型、建立 `_模板_Doc` 與 `_Global_Doc`、掛載跨 Agent 全域技能目錄連結，以及更新全域 `AGENTS.md` / `CLAUDE.md`。所有操作皆為**冪等（Idempotent）**，絕不粗暴覆蓋使用者既有檔案。
+本技能引導使用者完成 `redbean-flow` 的全域工作站初始化，包含設定個人工作區根目錄、四大角色預設模型、建立 `_Global_Doc`（含 `rb-flow.yml` 全域設定與口令 SOP）、掛載跨 Agent 全域技能目錄連結，以及更新全域 `AGENTS.md` / `CLAUDE.md`。所有操作皆為**冪等（Idempotent）**，絕不粗暴覆蓋使用者既有檔案。
 
 ---
 
@@ -14,7 +30,7 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 在動手建立任何目錄或連結前，先向使用者詢問並確認以下兩組設定：
 
 1. **個人工作站根目錄與 Worktree 目錄**：
-   - **個人工作站根目錄 (`<WorkspaceRoot>`)**：用來存放各專案的私人思考區（`<WorkspaceRoot>/<ProjectName>_Doc`）與公版範本（`<WorkspaceRoot>/_模板_Doc`）。
+   - **個人工作站根目錄 (`<WorkspaceRoot>`)**：用來存放各專案的私人思考區（`<WorkspaceRoot>/<ProjectName>_Doc`）與全域設定／SOP 工作區（`<WorkspaceRoot>/_Global_Doc`）。
    - **預設 Worktree 目錄 (`<WorktreeRoot>`)**：Orca 建立分支 worktree 的預設根目錄。
    - **本 `redbean-flow` Repo 路徑 (`<RedbeanFlowRepoPath>`)**：自動偵測當前 `redbean-flow` 所在絕對路徑並請使用者確認。
 2. **四大角色預設 AI Agent 與模型配置（必須單獨列出三個調度角色向使用者確認，禁止將所有設定打包成單一「全部使用預設值」選項帶過）**：
@@ -34,28 +50,31 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 
 ---
 
-## Step 2：冪等建立 `<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc`
+## Step 2：冪等建立 `<WorkspaceRoot>/_Global_Doc` 與寫入 `rb-flow.yml` 全域設定
 
 1. 確認 `<WorkspaceRoot>` 目錄存在（若不存在則建立）。
-2. 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc` 的結構同步至 `<WorkspaceRoot>/_模板_Doc`：
+2. 冪等建立 `<WorkspaceRoot>/_Global_Doc`（全域設定所在地，同時是非 Git 工作的工作區）：
    - 確保五大中文分類資料夾與子目錄皆存在：
      - `草稿/結束`、`草稿/廢棄`
      - `拷問/結束`、`拷問/廢棄`
      - `待派工/結束`、`待派工/廢棄`
      - `審核/結束`、`審核/廢棄`
      - `備註紀錄/結束`、`備註紀錄/廢棄`
-   - 將 `<RedbeanFlowRepoPath>/templates/_模板_Doc/README.md` 內的 `<WorkspaceRoot>`、`<CoordinatorAgentArgs>`、`<WorkerAgentArgs>`、`<ReviewerAgentArgs>` 替換為 Step 1 確認的實際值：
-     - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **尚不存在**：直接寫入。
-     - 若 `<WorkspaceRoot>/_模板_Doc/README.md` **已存在**：先比對新舊內容並展示 Diff，詢問使用者要「更新覆寫」或「保留既有檔案」。
-3. 冪等建立非 Git 專案專用的 `<WorkspaceRoot>/_Global_Doc`（若尚不存在，從 `<WorkspaceRoot>/_模板_Doc` 完整複製一份；若已存在，僅補齊缺少的中文子目錄，不覆蓋既有檔案）。
+   - `README.md`（口令 SOP）取自 `<RedbeanFlowRepoPath>/templates/_Global_Doc/README.md`：
+     - 若 `<WorkspaceRoot>/_Global_Doc/README.md` **尚不存在**：直接寫入。
+     - 若**已存在**：先比對新舊內容並展示 Diff，詢問使用者要「更新覆寫」或「保留既有檔案」。
+3. 將 Step 1 確認的四大角色參數與 Commit 語言寫入 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`（以 `<RedbeanFlowRepoPath>/templates/_Global_Doc/rb-flow.yml` 為骨架，替換 `roles` 與 `git_naming_language` 的佔位符為實際值）：
+   - 若 `rb-flow.yml` **尚不存在**：直接寫入。
+   - 若**已存在**：先展示預計變更的 Diff 並詢問使用者要「更新覆寫」或「保留既有檔案」；缺少的鍵才補齊，不粗暴覆蓋既有自訂值。
+4. 缺少的子目錄一律補齊，但**已存在的檔案絕不強制覆蓋**。
 
-- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/_模板_Doc` 與 `<WorkspaceRoot>/_Global_Doc` 皆已存在，底下各自包含 `草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`（含 `結束/` 與 `廢棄/`）與 `README.md`。
+- **完成條件（Completion Criterion）**：`<WorkspaceRoot>/_Global_Doc` 已存在，底下包含 `草稿`、`拷問`、`待派工`、`審核`、`備註紀錄`（含 `結束/` 與 `廢棄/`）、`README.md` 與 `rb-flow.yml`，且 `rb-flow.yml` 的 `roles` 與 `git_naming_language` 已填入 Step 1 確認的實際值。
 
 ---
 
 ## Step 3：建立跨 Agent 全域技能目錄連結（Directory Junction / Symlink）
 
-為了讓 `<RedbeanFlowRepoPath>/skills` 內的 12 支 `rb-*` 技能在更新時全域即時生效，同時保留各專案 `.opencode/skills/` 的高優先權覆蓋能力，針對 Step 1 勾選的每個全域技能目錄（如 `~/.config/opencode/skills`、`~/.agents/skills`、`~/.claude/skills`）執行冪等連結：
+為了讓 `<RedbeanFlowRepoPath>/skills` 內的 12 支 `rb-*` 技能在更新時全域即時生效，針對 Step 1 勾選的每個全域技能目錄（如 `~/.config/opencode/skills`、`~/.agents/skills`、`~/.claude/skills`）執行冪等連結：
 
 1. **檢查目標目錄狀態**：
    - **情況 A（目標路徑不存在）**：確保其父目錄存在，直接建立指向 `<RedbeanFlowRepoPath>/skills` 的目錄連結：
@@ -85,7 +104,11 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 
 ## Step 4：冪等更新全域 `AGENTS.md` / `CLAUDE.md`
 
-檢查全域設定檔（例如 `~/.config/opencode/AGENTS.md` 與選配的 `~/.claude/CLAUDE.md`）是否已包含「個人工作區與專案規範引導」區塊（引導 AI 透過 `git worktree list` 第一行判斷 `<ProjectName>`、自動從 `<WorkspaceRoot>/_模板_Doc` 初始化 `<WorkspaceRoot>/<ProjectName>_Doc` 並先讀取其 `README.md`）：
+檢查全域設定檔（例如 `~/.config/opencode/AGENTS.md` 與選配的 `~/.claude/CLAUDE.md`）是否已包含「個人工作區與專案規範引導」區塊，內容需涵蓋：
+- 透過 `git worktree list` 第一行判斷 `<ProjectName>`。
+- 個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc` 不存在時，執行 `rb-project-init` 建立（不再用複製範本的方式），建立後先讀取其 `README.md`。
+- 全域設定在 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。
+- 不在 Git 專案內的工作，使用 `<WorkspaceRoot>/_Global_Doc` 作為工作區。
 
 1. 若目標檔案**不存在**：建立檔案並寫入標準引導區塊（含 `<WorkspaceRoot>` 實際路徑）。
 2. 若目標檔案**已存在**：

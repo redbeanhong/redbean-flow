@@ -65,6 +65,7 @@ $readmeContent = Test-FileNonEmpty -RelativePath "README.md"
 $versionContent = Test-FileNonEmpty -RelativePath "VERSION"
 if ($null -ne $versionContent) {
     Assert-True ($versionContent -match 'redbean-flow:\s*v\d+\.\d+\.\d+' -and $versionContent -match 'orca-compatibility:\s*>=\d+\.\d+\.\d+') "VERSION records redbean-flow semantic version and Orca compatibility baseline"
+    Assert-True ($versionContent -match 'redbean-flow:\s*v2\.0\.0') "VERSION records redbean-flow v2.0.0"
 }
 if ($null -ne $readmeContent) {
     Assert-True ($readmeContent -match 'Quick Start' -and $readmeContent -match 'Orca >=') "README.md includes Quick Start section and Orca version compatibility"
@@ -74,12 +75,35 @@ Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep"
 Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
 
 Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
-$tplDocName = [regex]::Unescape("_\u6A21\u677F_Doc")
+# 舊範本目錄名稱 _模板_Doc (\u6A21\u677F) 應已移除
+$oldTplName = [regex]::Unescape("_\u6A21\u677F_Doc")
+$oldTplDir = Join-Path $repoRoot "templates/$oldTplName"
+Assert-True (-not (Test-Path -LiteralPath $oldTplDir)) "templates/$oldTplName directory does not exist"
 
-$tplReadmeContent = Test-FileNonEmpty -RelativePath "templates/$tplDocName/README.md"
-if ($null -ne $tplReadmeContent) {
-    Assert-True ($tplReadmeContent -match 'rb-implement' -and $tplReadmeContent -match 'rb-merge' -and $tplReadmeContent -match 'rb-cleanup' -and $tplReadmeContent -match '--no-ff' -and $tplReadmeContent -match 'orca worktree rm') "templates/$tplDocName/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+$globalReadme = Test-FileNonEmpty -RelativePath "templates/_Global_Doc/README.md"
+$globalFlow = Test-FileNonEmpty -RelativePath "templates/_Global_Doc/rb-flow.yml"
+$projectReadme = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/README.md"
+$projectFlow = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/rb-flow.yml"
+
+if ($null -ne $globalReadme) {
+    Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm') "templates/_Global_Doc/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+    Assert-True (($globalReadme -notmatch 'add specs/') -and ($globalReadme -notmatch '--spec-file "specs/') -and ($globalReadme -notmatch '請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README\.md')) "templates/_Global_Doc/README.md SOP locates specs via handoff 'Spec path' (no 'add specs/', no hardcoded --spec-file specs/, coordinator prompt runs rb-implement Step 0)"
 }
+
+if ($null -ne $globalFlow) {
+    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'iron_rules:', 'spec_dir:', 'skills:')
+    $missingKeys = @()
+    foreach ($key in $requiredKeys) {
+        if ($globalFlow -notmatch ('(?m)' + [regex]::Escape($key))) {
+            $missingKeys += $key
+        }
+    }
+    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, iron_rules, spec_dir, skills)"
+    if ($missingKeys.Count -gt 0) {
+        Write-Host "   -> Missing keys: $($missingKeys -join ', ')" -ForegroundColor Yellow
+    }
+}
+
 Test-FileNonEmpty -RelativePath "templates/project-AGENTS.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/arch-README.md" | Out-Null
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
@@ -98,11 +122,14 @@ $subStatuses = @(
     [regex]::Unescape("\u5EE2\u68C4")
 )
 
-foreach ($cat in $categories) {
-    foreach ($sub in $subStatuses) {
-        $dirRel = "templates/$tplDocName/$cat/$sub"
-        $dirFull = Join-Path $repoRoot $dirRel
-        Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+$templateDocRoots = @("templates/_Global_Doc", "templates/_Project_Doc")
+foreach ($docRoot in $templateDocRoots) {
+    foreach ($cat in $categories) {
+        foreach ($sub in $subStatuses) {
+            $dirRel = "$docRoot/$cat/$sub"
+            $dirFull = Join-Path $repoRoot $dirRel
+            Assert-True (Test-Path -LiteralPath $dirFull -PathType Container) "Template directory exists: $dirRel"
+        }
     }
 }
 
@@ -141,6 +168,8 @@ Write-Host "`n=== 3. Validate Initialization Skills (rb-root-init, rb-project-in
 $rootInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-root-init/SKILL.md"
 if ($null -ne $rootInitContent) {
     Assert-True ($rootInitContent -match 'Junction' -and $rootInitContent -match '_Global_Doc') "skills/rb-root-init/SKILL.md covers Directory Junction and _Global_Doc initialization"
+    Assert-True ($rootInitContent -match 'rb-flow\.yml') "skills/rb-root-init/SKILL.md references the rb-flow.yml configuration contract"
+    Assert-True ($rootInitContent -notmatch [regex]::Escape($oldTplName)) "skills/rb-root-init/SKILL.md no longer mentions $oldTplName"
 }
 
 $projInitContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-project-init/SKILL.md"
@@ -182,14 +211,14 @@ $toSpecContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-to-spec/SK
 if ($null -ne $toSpecContent) {
     Assert-True ($toSpecContent -match [regex]::Escape($kwBaseBranch) -and $toSpecContent -match 'git branch --show-current') "skills/rb-to-spec/SKILL.md covers Base Branch ($kwBaseBranch) detection rules"
     Assert-True ($toSpecContent -match 'Seams' -and $toSpecContent -match '-a' -and $toSpecContent -match '-b') "skills/rb-to-spec/SKILL.md covers vertical tracer-bullet sub-spec splitting (-a, -b) and Testing Seams confirmation"
-    Assert-True ($toSpecContent -match 'specs/' -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public specs/ and private $kwPendingDispatch/ handoff file output"
+    Assert-True ($toSpecContent -match [regex]::Escape('<SpecDir>') -and $toSpecContent -match [regex]::Escape($kwPendingDispatch)) "skills/rb-to-spec/SKILL.md covers public <SpecDir> and private $kwPendingDispatch/ handoff file output"
     Assert-True ($toSpecContent -match [regex]::Escape($kwArchived)) "skills/rb-to-spec/SKILL.md covers archiving finished draft and grill files into $kwArchived/"
 }
 
 Write-Host "`n=== 5. Validate Stage 4 Multi-Agent Implementation, TDD, Arch Update & Code Review Skills ===" -ForegroundColor Cyan
 $implContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-implement/SKILL.md"
 if ($null -ne $implContent) {
-    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match 'specs/') "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs/)"
+    Assert-True ($implContent -match [regex]::Escape($kwBaseBranch) -and $implContent -match 'orca worktree create' -and $implContent -match [regex]::Escape([regex]::Unescape("\u5C0D\u61C9 Spec \u8DEF\u5F91"))) "skills/rb-implement/SKILL.md covers Step A (Base Branch check, orca worktree create, moving/committing specs by handoff spec path)"
     Assert-True ($implContent -match 'worker-start' -and $implContent -match 'in-progress' -and $implContent -match 'needs-you' -and $implContent -match 'in-review') "skills/rb-implement/SKILL.md covers Step B orchestration, event-driven wake, 2-retry circuit breaker (needs-you), and in-review status"
     Assert-True ($implContent -match 'rb-arch-update' -and $implContent -match 'rb-code-review') "skills/rb-implement/SKILL.md coordinates rb-arch-update and independent rb-code-review worker session"
 }
@@ -301,6 +330,172 @@ foreach ($sk in $all12Skills) {
 Assert-True ($missingInArch.Count -eq 0) "All 12 rb-* skills exist and are documented in doc/arch/README.md"
 if ($missingInArch.Count -gt 0) {
     Write-Host "   -> Missing skills: $($missingInArch -join ', ')" -ForegroundColor Yellow
+}
+
+Write-Host "`n=== 7. Validate Embedded Step 0 Config Block Across 12 Skills ===" -ForegroundColor Cyan
+$step0SkillNames = @(
+    "rb-root-init",
+    "rb-project-init",
+    "rb-draft",
+    "rb-grill",
+    "rb-to-spec",
+    "rb-implement",
+    "rb-tdd",
+    "rb-arch-update",
+    "rb-code-review",
+    "rb-quick",
+    "rb-merge",
+    "rb-cleanup"
+)
+$rbStartTag = '<!-- rb-config:start -->'
+$rbEndTag = '<!-- rb-config:end -->'
+$rbBlockMap = @{}
+$rbMarkerOk = $true
+foreach ($sk in $step0SkillNames) {
+    $full = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+        $rbMarkerOk = $false
+        Write-Host "   -> Missing SKILL.md: $sk" -ForegroundColor Yellow
+        continue
+    }
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c.Length -gt 0 -and [int]$c[0] -eq 0xFEFF) { $c = $c.Substring(1) }
+    $si = $c.IndexOf($rbStartTag)
+    $ei = $c.IndexOf($rbEndTag)
+    if ($si -lt 0 -or $ei -lt 0 -or $ei -lt $si) {
+        $rbMarkerOk = $false
+        Write-Host "   -> Missing rb-config markers: $sk" -ForegroundColor Yellow
+        continue
+    }
+    $rbBlockMap[$sk] = $c.Substring($si, ($ei + $rbEndTag.Length) - $si)
+}
+Assert-True $rbMarkerOk "All 12 skills contain <!-- rb-config:start --> and <!-- rb-config:end --> markers"
+
+$rbBaselineName = $step0SkillNames[0]
+$rbBaseline = $rbBlockMap[$rbBaselineName]
+$rbInconsistent = @()
+foreach ($sk in $step0SkillNames) {
+    if (-not $rbBlockMap.ContainsKey($sk)) { continue }
+    if ($rbBlockMap[$sk] -ne $rbBaseline) { $rbInconsistent += $sk }
+}
+Assert-True ($rbMarkerOk -and $rbInconsistent.Count -eq 0) "Step 0 block content is identical across all 12 skills"
+if ($rbInconsistent.Count -gt 0) {
+    Write-Host "   -> Inconsistent skills: $($rbInconsistent -join ', ')" -ForegroundColor Yellow
+}
+
+if ($null -ne $rbBaseline) {
+    $rbKwStop = [regex]::Unescape("\u505C\u6B62")
+    $rbHasKeywords = ($rbBaseline -match 'rb-flow\.yml') -and
+                     ($rbBaseline -match 'default') -and
+                     ($rbBaseline -match 'extend') -and
+                     ($rbBaseline -match '_Global_Doc') -and
+                     ($rbBaseline -match [regex]::Escape($rbKwStop))
+    Assert-True $rbHasKeywords "Step 0 block mentions rb-flow.yml, default, extend, _Global_Doc and stop-handling keyword"
+}
+
+$implFullPath = Join-Path $repoRoot "skills/rb-implement/SKILL.md"
+$implRaw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($implFullPath))
+$rbKwConfig = [regex]::Unescape("\u914D\u7F6E")
+$implReadsReadmeRole = $implRaw -match ('README\.md[^\r\n]{0,60}' + [regex]::Escape($rbKwConfig))
+Assert-True (-not $implReadsReadmeRole) "skills/rb-implement/SKILL.md no longer reads role config from README.md"
+Assert-True (($implRaw -match '<CoordinatorAgentArgs>') -and ($implRaw -match '<WorkerAgentArgs>') -and ($implRaw -match '<ReviewerAgentArgs>')) "skills/rb-implement/SKILL.md uses CoordinatorAgentArgs, WorkerAgentArgs and ReviewerAgentArgs placeholders"
+
+$rbIronPath = '.opencode/skills/rb-iron-rules/SKILL.md'
+$rbFourSkills = @("rb-draft", "rb-tdd", "rb-quick", "rb-code-review")
+$rbIronViolations = @()
+$rbIronPlaceholderMissing = @()
+foreach ($sk in $rbFourSkills) {
+    $full = Join-Path $repoRoot "skills/$sk/SKILL.md"
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    $si = $c.IndexOf($rbStartTag)
+    $ei = $c.IndexOf($rbEndTag)
+    if ($si -ge 0 -and $ei -ge $si) {
+        $c = $c.Substring(0, $si) + $c.Substring($ei + $rbEndTag.Length)
+    }
+    if ($c -match [regex]::Escape($rbIronPath)) { $rbIronViolations += $sk }
+    if ($c -notmatch '<IronRules>') { $rbIronPlaceholderMissing += $sk }
+}
+Assert-True ($rbIronViolations.Count -eq 0) "rb-draft/rb-tdd/rb-quick/rb-code-review use <IronRules> outside Step 0 (no hardcoded iron-rules path)"
+if ($rbIronViolations.Count -gt 0) {
+    Write-Host "   -> Hardcoded iron-rules path in: $($rbIronViolations -join ', ')" -ForegroundColor Yellow
+}
+Assert-True ($rbIronPlaceholderMissing.Count -eq 0) "rb-draft/rb-tdd/rb-quick/rb-code-review reference <IronRules> placeholder"
+if ($rbIronPlaceholderMissing.Count -gt 0) {
+    Write-Host "   -> Missing <IronRules> in: $($rbIronPlaceholderMissing -join ', ')" -ForegroundColor Yellow
+}
+
+Write-Host "`n=== 8. Validate Handoff-driven Spec Path Resolution ===" -ForegroundColor Cyan
+
+function Get-ContentWithoutStep0 {
+    param([string]$RelativePath)
+    $full = Join-Path $repoRoot $RelativePath
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c.Length -gt 0 -and [int]$c[0] -eq 0xFEFF) { $c = $c.Substring(1) }
+    $si = $c.IndexOf('<!-- rb-config:start -->')
+    $ei = $c.IndexOf('<!-- rb-config:end -->')
+    if ($si -ge 0 -and $ei -ge $si) {
+        $c = $c.Substring(0, $si) + $c.Substring($ei + '<!-- rb-config:end -->'.Length)
+    }
+    return $c
+}
+
+$kwSpecPath = [regex]::Unescape("\u5C0D\u61C9 Spec \u8DEF\u5F91")
+$kwSpecDir = '<SpecDir>'
+$kwDefaultBaseBranch = '<DefaultBaseBranch>'
+
+$toSpecBody = Get-ContentWithoutStep0 'skills/rb-to-spec/SKILL.md'
+Assert-True ($toSpecBody -match [regex]::Escape($kwSpecDir)) "skills/rb-to-spec/SKILL.md uses $kwSpecDir outside Step 0"
+Assert-True ($toSpecBody -match [regex]::Escape($kwDefaultBaseBranch)) "skills/rb-to-spec/SKILL.md uses $kwDefaultBaseBranch outside Step 0 (Base Branch fallback)"
+Assert-True ($toSpecBody -match [regex]::Escape($kwSpecPath)) "skills/rb-to-spec/SKILL.md handoff template contains '$kwSpecPath'"
+
+$downstreamSkills = @("rb-implement", "rb-tdd", "rb-code-review", "rb-merge", "rb-quick")
+$hardcodedSpecHits = @()
+foreach ($sk in $downstreamSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match [regex]::Escape('specs/YYYY-MM-DD')) { $hardcodedSpecHits += "$sk contains hardcoded specs/YYYY-MM-DD path" }
+    if ($body -match [regex]::Escape('git add specs/')) { $hardcodedSpecHits += "$sk contains 'git add specs/'" }
+}
+Assert-True ($hardcodedSpecHits.Count -eq 0) "Downstream skills (rb-implement, rb-tdd, rb-code-review, rb-merge, rb-quick) no longer hardcode specs/YYYY-MM-DD paths or 'git add specs/' outside Step 0"
+if ($hardcodedSpecHits.Count -gt 0) {
+    $hardcodedSpecHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$implBody = Get-ContentWithoutStep0 'skills/rb-implement/SKILL.md'
+Assert-True ($implBody -match [regex]::Escape($kwSpecPath)) "skills/rb-implement/SKILL.md moves and commits specs by handoff '$kwSpecPath'"
+
+Write-Host "`n=== 9. Validate Project Init v2 (diff-only config, overridden pillars & v1 migration) ===" -ForegroundColor Cyan
+# 只寫差異 (\u53EA\u5BEB\u5DEE\u7570), v1 遷移 (v1 \u9077\u79FB), 被覆蓋時不建立對應支柱, 角色|\u6A21\u578B\u914D\u7F6E, v1 \u2192 v2 \u9077\u79FB
+$kwDiffOnly = [regex]::Unescape("\u53EA\u5BEB\u5DEE\u7570")
+$kwV1Migration = [regex]::Unescape("v1 \u9077\u79FB")
+$kwOverriddenNoPillar = [regex]::Unescape("\u88AB\u8986\u84CB\u6642\u4E0D\u5EFA\u7ACB\u5C0D\u61C9\u652F\u67F1")
+$kwRoleOrModel = [regex]::Unescape("\u89D2\u8272|\u6A21\u578B\u914D\u7F6E")
+$kwV1ToV2Heading = [regex]::Unescape("v1 \u2192 v2 \u9077\u79FB")
+
+if ($null -ne $readmeContent) {
+    Assert-True ($readmeContent -match 'rb-flow\.yml' -and $readmeContent -match [regex]::Escape($kwV1ToV2Heading)) "README.md covers rb-flow.yml configuration and the v1 -> v2 migration section"
+}
+
+$projInitV2 = Get-ContentWithoutStep0 'skills/rb-project-init/SKILL.md'
+Assert-True ($projInitV2 -match [regex]::Escape('_Project_Doc')) "skills/rb-project-init/SKILL.md builds workspace skeleton from templates/_Project_Doc"
+Assert-True ($projInitV2 -match 'rb-flow\.yml' -and $projInitV2 -match [regex]::Escape($kwDiffOnly)) "skills/rb-project-init/SKILL.md writes only differing keys into project rb-flow.yml"
+Assert-True ($projInitV2 -match 'iron_rules' -and $projInitV2 -match 'spec_dir' -and $projInitV2 -match [regex]::Escape($kwOverriddenNoPillar)) "skills/rb-project-init/SKILL.md skips pillar creation when iron_rules/spec_dir are overridden"
+Assert-True ($projInitV2 -match [regex]::Escape($kwV1Migration)) "skills/rb-project-init/SKILL.md includes the v1 migration flow"
+Assert-True ($projInitV2 -notmatch ('README\.md[^\r\n]{0,12}(' + $kwRoleOrModel + ')')) "skills/rb-project-init/SKILL.md no longer writes role/model config into README.md"
+Assert-True ($projInitV2 -notmatch [regex]::Escape($oldTplName)) "skills/rb-project-init/SKILL.md no longer mentions $oldTplName"
+
+$legacyRefs = @()
+foreach ($scanRoot in @('skills', 'templates')) {
+    $scanFull = Join-Path $repoRoot $scanRoot
+    if (Test-Path -LiteralPath $scanFull -PathType Container) {
+        foreach ($f in Get-ChildItem -LiteralPath $scanFull -Recurse -File) {
+            $raw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($f.FullName))
+            if ($raw -match [regex]::Escape($oldTplName)) { $legacyRefs += $f.FullName }
+        }
+    }
+}
+Assert-True ($legacyRefs.Count -eq 0) "skills/ and templates/ contain no legacy $oldTplName references"
+if ($legacyRefs.Count -gt 0) {
+    $legacyRefs | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
 
 if ($failed -gt 0) {

@@ -3,6 +3,22 @@ name: rb-code-review
 description: 當所有子單實作與藍圖同步（rb-arch-update）完成後，由派工工頭另開獨立唯讀審核員 AI Session 時使用；或於 rb-quick 快速通道的收尾守門員階段使用。吸收 Matt Pocock code-review 與漸進式揭露（Progressive Disclosure）精神，強制唯讀（嚴禁改檔或 commit），針對 git diff <BaseBranch>...HEAD 執行三軸快篩（規格達成度 Spec / 專案鐵則與 smells.md 12 項壞味道 / 資安與致命風險 Security & Crash），採雙層審查報告設計：對話窗維持 400 字以內「一頁式極簡審查包（摘要）」，完整詳細問題清單（含檔案位置、行號、嚴重程度及具體建議）輸出至個人工作區 審核/YYYY-MM-DD-<摘要>-review.md，不自動退回重派，直接交由人類裁決。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-code-review`：獨立唯讀三軸總審核技能（階段 4c）
 
 本技能吸收高品質代碼審查（Matt Pocock `code-review`）與漸進式揭露（`writing-great-skills` Progressive Disclosure）設計，由**獨立審核員 AI（Reviewer）**執行客觀的最終品質把關。
@@ -35,12 +51,12 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
    ```
    *(若於 `rb-quick` 快速通道尚未開立獨立分支時，則檢視本次任務相關的 Commit 或變更範圍)*
 2. **讀取四大審查基準文件**：
-   - 本次任務的所有正式規格：`specs/YYYY-MM-DD-<摘要>-*.md`
-   - 專案鐵則：`.opencode/skills/rb-iron-rules/SKILL.md`
+   - 本次任務的所有正式規格：交接檔列出的各「對應 Spec 路徑」
+   - 專案鐵則：`<IronRules>`
    - 架構藍圖：`doc/arch/README.md`
    - **漸進式揭露壞味道基線（Context Pointer）**：讀取本技能同目錄下的 [`smells.md`](smells.md)，載入 **Fowler 12 項程式碼壞味道基線** 與兩大審核鐵律（1. 專案鐵則優先 `The repo overrides`；2. 壞味道屬於判斷建議 `Judgement call`）。
 
-- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取 `specs/`、`rb-iron-rules`、`doc/arch/README.md` 與同目錄的 [`smells.md`](smells.md)。
+- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取交接檔列出的各對應 Spec、`<IronRules>`、`doc/arch/README.md` 與同目錄的 [`smells.md`](smells.md)。
 
 ---
 
@@ -49,13 +65,13 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 針對 `git diff <BaseBranch>...HEAD` 的實際變更內容，依序執行以下三個維度的快篩（大型任務請完整找出所有問題，不得因摘要字數限制而減少檢查深度或省略問題數量）：
 
 ### 軸 1：規格達成度（Spec Axis）
-核對 `specs/YYYY-MM-DD-<摘要>-*.md` 的每一項要求：
+核對交接檔列出的各對應 Spec 的每一項要求：
 - **有無漏做（Missing Requirements）**：`Implementation Decisions` 與 `Testing Decisions` 列出的必測行為是否皆已實作並有對應的 Seam 測試覆蓋？
 - **有無做錯（Incorrect Behavior）**：實作邏輯、指令參數或邊界處理是否與 Spec 規定相悖？
 - **有無超出規格範圍（Scope Creep）**：是否夾帶了屬於 `Out of Scope` 或未經要求的額外功能變更？（若有，客觀標出檔案與行號供人類裁決）。
 
 ### 軸 2：專案鐵則與壞味道（Iron Rules & Smells Axis）
-核對 `.opencode/skills/rb-iron-rules/SKILL.md`、`doc/arch/` 與 [`smells.md`](smells.md)：
+核對 `<IronRules>`、`doc/arch/` 與 [`smells.md`](smells.md)：
 - **專案鐵則與藍圖同步**：是否違反專案鐵則（如硬編碼個人路徑、漏寫 Completion Criterion、未通過自動化測試）？`doc/arch/` 藍圖是否已與新結構同步？
 - **Fowler 12 項壞味道掃描**：依據 [`smells.md`](smells.md) 檢查本次新增/修改的程式碼是否存在明顯壞味道（如 `Duplicated Code`、`Feature Envy`、`Shotgun Surgery`、`Primitive Obsession`、`Speculative Generality` 等），並遵守「專案鐵則優先」與「判斷建議」原則。
 
@@ -83,7 +99,7 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 - **完整報告路徑**：`<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`
 
 ### 1. 規格達成度（Spec Axis）
-- [一句話總結是否符合 specs/、有無漏做或 Scope Creep，並標註對應的 Finding 編號如 #1]
+- [一句話總結是否符合各對應 Spec、有無漏做或 Scope Creep，並標註對應的 Finding 編號如 #1]
 
 ### 2. 專案鐵則與壞味道（Iron Rules & Smells Axis）
 - [一句話總結鐵則與 doc/arch/ 同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]

@@ -3,6 +3,22 @@ name: rb-quick
 description: 當使用者需要進行快速小微調時使用，支援三種輕量入口（入口 A：草稿確認後喊「走快速通道」；入口 B：在 in-review 任務 Worktree 驗收測試或看過審查包後直接微調；入口 C：Master 或日常單一口述小修）。免除批次拷問（rb-grill）與正式拆單（rb-to-spec），但完工前強制綁定「收尾三守門員（Exit Gates）」（守門員 1：專案鐵則 rb-iron-rules 核對；守門員 2：自動化測試全綠；守門員 3：rb-arch-update 架構藍圖同步檢查）。
 ---
 
+<!-- rb-config:start -->
+## Step 0：解析 redbean-flow 設定（rb-flow.yml）
+
+1. 以 `git worktree list` 第一行資料夾名稱為 `<ProjectName>`；不在 Git 專案內則為 `_Global`。
+2. 讀全域設定 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。檔案不存在時：本技能是 `rb-root-init` 則跳過 Step 0；否則停止並回報「找不到全域設定，請先執行 rb-root-init」。
+3. `<ProjectName>` 不是 `_Global` 時，讀專案設定 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`，逐鍵覆蓋全域值（`roles`、`skills` 以子鍵為單位）。檔案不存在視為全部繼承全域。
+   - 例外：專案 `README.md` 仍含四大角色設定表、卻沒有 `rb-flow.yml`（舊格式工作區）時，本技能是 `rb-project-init` 則進入其遷移流程；否則停止並回報「舊格式工作區，請先執行 rb-project-init 遷移」。
+4. 查 `skills.<本技能名稱>`：
+   - 未設定或 `mode: default`：照本技能原文執行。
+   - `mode: extend`：讀取 `use:` 指向的檔案（相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
+   - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+
+- **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
+<!-- rb-config:end -->
+
 # `rb-quick`：快速微調通道與強制收尾三守門員技能
 
 本技能為 `redbean-flow` 的輕量快速通道。針對局部 UI/文案微調、單純 Bug 修復或 `in-review` 階段的驗收小調整，允許跳過繁重的「拷問（`rb-grill`）➔ 拆單（`rb-to-spec`）➔ 開新工頭（`rb-implement`）」，但**強制綁定收尾三守門員（Exit Gates）**，確保快速修改絕不犧牲品質、測試與架構藍圖一致性。
@@ -25,7 +41,7 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 - **觸發情境**：在任務 Worktree（看板狀態為 `in-review`）驗收測試時，或人類架構師看完 `rb-code-review` 獨立審核員的 400 字審查包後，直接指示在該任務 Worktree 內做微調。
 - **執行動作**：
   1. 直接在該任務 Worktree 內針對使用者指定的項目進行修改（無需再開新 Worktree 或重寫派工交接檔）。
-  2. **追加微調紀錄**：在該任務對應的正式規格檔 `specs/YYYY-MM-DD-<摘要>-<子單代號>.md` 底部追加（或更新）`## Review 微調紀錄` 區塊，簡要記錄本次微調的原因與變更檔案：
+  2. **追加微調紀錄**：在該任務對應的正式規格檔（交接檔記載的「對應 Spec 路徑」）底部追加（或更新）`## Review 微調紀錄` 區塊，簡要記錄本次微調的原因與變更檔案：
      ```markdown
      ## Review 微調紀錄
      - **微調項目**：<簡述根據人類驗收或審查包調整的內容>
@@ -38,7 +54,7 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
   1. 先向使用者簡短確認：「請問要在**當前分支直接修**，還是**開一個輕量 Worktree 隔離修**？」（若使用者已明確要求直接改，則直接在當前分支執行）。
   2. 針對該單一小問題執行精準修改，避免順手牽羊擴大修改範圍（No Scope Creep）。
 
-- **完成條件（Completion Criterion）**：已確認本次屬於入口 A、入口 B 或入口 C，按指定範圍完成程式碼修改，且入口 B 已於對應 `specs/YYYY-MM-DD-<摘要>-*.md` 底部追加 `## Review 微調紀錄`。
+- **完成條件（Completion Criterion）**：已確認本次屬於入口 A、入口 B 或入口 C，按指定範圍完成程式碼修改，且入口 B 已於對應的「對應 Spec 路徑」檔案底部追加 `## Review 微調紀錄`。
 
 ---
 
@@ -47,7 +63,7 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 在執行 `git commit` 與向使用者回報完工前，**必須依序通過以下三個守門員檢查，任一項未過皆不得宣稱完成**：
 
 ### 守門員 1：專案鐵則核對（Iron Rules Gate）
-1. 讀取專案的 `.opencode/skills/rb-iron-rules/SKILL.md`（若尚未初始化該檔則讀取 `AGENTS.md`）。
+1. 讀取 Step 0 解析出的 `<IronRules>` 鐵則檔。
 2. 逐項核對本次修改是否100%符合專案鐵則（例如：編碼規範、命名與分層慣例、範本無硬編碼個人路徑、必要防護條件等）。
 3. 若發現違反鐵則之處，立刻修正。
 
@@ -60,13 +76,13 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 2. **有影響**：立即同步更新 `doc/arch/README.md`（或對應模組藍圖文件）。
 3. **無影響**：在完工回報中明確輸出「**經檢查無需更新 `doc/arch/` 藍圖**」。
 
-- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `.opencode/skills/rb-iron-rules/SKILL.md`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
+- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
 
 ---
 
 ## Step 3：提交變更與歸檔收尾（Commit & Archive）
 
-1. 將本次修改的程式碼、測試、（入口 B 的）`specs/` 微調紀錄、（若有更新的）`doc/arch/` 藍圖一併執行 Git Commit：
+1. 將本次修改的程式碼、測試、（入口 B 的）對應 Spec 微調紀錄、（若有更新的）`doc/arch/` 藍圖一併執行 Git Commit：
    ```bash
    git add -A
    git commit -m "<type>: <簡明描述本次快速微調內容>"

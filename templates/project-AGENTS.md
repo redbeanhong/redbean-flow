@@ -1,6 +1,6 @@
 # 專案 AI 協作與 `redbean-flow` 引導規範
 
-> 📌 **WorkFlow Template Version**: `redbean-flow v1.0.0` (Compatible with `Orca >= 1.4.271`)
+> 📌 **WorkFlow Template Version**: `redbean-flow v2.0.0` (Compatible with `Orca >= 1.4.271`)
 > 本專案採用 `redbean-flow`（Orca 多代理工作流與四大支柱規範）。任何 AI Agent 在進行需求討論、草稿、拷問、產出 Spec、派工實作或收尾前，請優先讀取並遵守以下指引。
 
 ---
@@ -17,8 +17,9 @@
 1. **如何判斷專案名稱 (`<ProjectName>`)**：
    - 執行 `git worktree list`，取**第一行（Main Worktree / 主 Repo）**的資料夾名稱作為 `<ProjectName>`，**嚴禁**使用分支 worktree 的資料夾名。
 2. **讀取個人工作區規範（必做）**：
-   - 路徑：`<WorkspaceRoot>/<ProjectName>_Doc/README.md`
-   - 若該目錄不存在，請將 `<WorkspaceRoot>/_模板_Doc` 完整複製為 `<WorkspaceRoot>/<ProjectName>_Doc`（或提醒使用者執行 `rb-project-init`）。
+   - 路徑：`<WorkspaceRoot>/<ProjectName>_Doc/README.md`（專案補充）。
+   - 設定檔：`<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（只寫要覆蓋全域 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml` 的鍵）。
+   - 若該目錄不存在，請提醒使用者執行 `rb-project-init`，從 `templates/_Project_Doc/` 冪等建立工作區骨架。
    - 開始進行草稿（`rb-draft`）、拷問（`rb-grill`）、拆單（`rb-to-spec`）、派工（`rb-implement`）、快速微調（`rb-quick`）或合併回收（`rb-merge` / `rb-cleanup`）前，**必須先讀取 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`**。
 3. **讀取本專案四大支柱**：
    - **1. 鐵則（Iron Rules - 怎麼寫？）**：`.opencode/skills/rb-iron-rules/SKILL.md`（包含開發禁忌與自動化測試指令）。
