@@ -87,6 +87,7 @@ $projectFlow = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/rb-flow.y
 
 if ($null -ne $globalReadme) {
     Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm') "templates/_Global_Doc/README.md SOP reflects latest rb-implement, rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+    Assert-True (($globalReadme -notmatch 'add specs/') -and ($globalReadme -notmatch '--spec-file "specs/') -and ($globalReadme -notmatch '請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README\.md')) "templates/_Global_Doc/README.md SOP locates specs via handoff 'Spec path' (no 'add specs/', no hardcoded --spec-file specs/, coordinator prompt runs rb-implement Step 0)"
 }
 
 if ($null -ne $globalFlow) {

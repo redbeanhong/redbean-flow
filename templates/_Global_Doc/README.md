@@ -18,7 +18,7 @@
 
 ## 二、資料夾結構與生命週期管理
 
-本工作區（`<WorkspaceRoot>/<ProjectName>_Doc/`）採用全中文資料夾管理，每個分類皆有 `結束/` 與 `廢棄/` 子資料夾：
+各專案工作區（`<WorkspaceRoot>/<ProjectName>_Doc/`）與本全域工作區（`_Global_Doc`）皆採用全中文資料夾管理（以下以專案工作區為例），每個分類皆有 `結束/` 與 `廢棄/` 子資料夾：
 
 ```text
 <ProjectName>_Doc/
@@ -69,15 +69,15 @@
    ```
    從回傳 JSON 取得新 Worktree 路徑 (`<NewWorktreePath>`)。
 2. **搬移並 Commit Spec**：
-   - 將剛產出的 `specs/YYYY-MM-DD-<摘要>-*.md` 移至 `<NewWorktreePath>/specs/`（保持討論基地乾淨）。
+   - 依每份交接檔的「對應 Spec 路徑」（repo 相對完整路徑，位於 `rb-flow.yml` 的 `spec_dir` 底下），把規格檔移到 `<NewWorktreePath>` 下的同一相對路徑（需要時建立子資料夾，保持討論基地乾淨）。
    - 在新 Worktree 直接 Commit Spec（依 `rb-flow.yml` 的 `git_naming_language`，預設繁體中文）：
      ```bash
-     git -C "<NewWorktreePath>" add specs/
+     git -C "<NewWorktreePath>" add <交接檔列出的各對應 Spec 路徑>
      git -C "<NewWorktreePath>" commit -m "doc: 新增 <任務名稱> 規格檔"
      ```
 3. **啟動派工 AI（工頭 Session）**：派工工頭的 Orca 參數見 `rb-flow.yml` 的 `roles.coordinator`：
    ```bash
-   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README.md，接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 底下所有的派工交接檔，依照規範更新看板並依序派發任務給實作 AI，全部完成後更新 doc/arch/ 藍圖並另開獨立審核員 AI 產出 400 字審查包。"
+   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定），接著檢查 <WorkspaceRoot>/<ProjectName>_Doc/待派工/ 第一層所有的派工交接檔，依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
    ```
 
 ---
@@ -95,7 +95,7 @@
 3. **啟動實作 AI（同工作區不同 Session 執行 `rb-tdd`）**：`roles.worker` 決定參數。
    （**不要加** `--keep-open`，讓實作 AI 完成後自動關閉 Session）
    ```bash
-   orca orchestration worker-start --environment local --worktree current <WorkerAgentArgs> --task-title "<子任務標題>" --spec-file "specs/<對應的spec檔>.md"
+   orca orchestration worker-start --environment local --worktree current <WorkerAgentArgs> --task-title "<子任務標題>" --spec-file "<交接檔的對應 Spec 路徑>"
    ```
    - **⚠️ Orca 事件喚醒鐵律（Event-driven Wake）**：執行 `worker-start` 成功啟動 Worker 後，**工頭必須立刻結束當前對話回合（End your turn），嚴禁在 Shell 裡寫迴圈輪詢（Poll）或 sleep 等待**！當實作 AI 完成呼叫 `worker_done`（或卡住觸發 `escalation`）時，Orca 會自動發送訊息喚醒工頭。
 4. **被 Orca 喚醒後的驗收、熔斷機制與歸檔交接檔**：
