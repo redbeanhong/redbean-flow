@@ -30,7 +30,7 @@ description: 當使用者在任務 Worktree 驗收測試完成並下達口令「
 當使用者下達口令「**合併回主分支 / 合併**」時，先執行前置定位與乾淨度檢查：
 
 1. **定位 `<BaseBranch>`、`<BaseWorktreePath>` 與 `<TaskWorktreePath>`（`<TaskBranch>`）**：
-   - 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/結束/` 中本次任務的交接檔（或依使用者指定 / `<ProjectName>_Doc/README.md` 預設），確認 `來源基準分支 (Base Branch)`（例如 `master` 或 `rel/2.0/master`）。
+   - 讀取 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/結束/` 中本次任務的交接檔（交接檔沒寫時依使用者指定；仍無法確定才用 Step 0 解析出的 `<DefaultBaseBranch>`），確認 `來源基準分支 (Base Branch)`（例如 `master` 或 `rel/2.0/master`）。
    - 執行 `git worktree list`，找出：
      - `<BaseWorktreePath>`：檢出（Checkout）在 `<BaseBranch>` 的主 Repo（或討論基地）路徑。
      - `<TaskWorktreePath>` 與 `<TaskBranch>`：當前任務 Worktree 的路徑與分支名稱（`git branch --show-current`）。
@@ -41,14 +41,23 @@ description: 當使用者在任務 Worktree 驗收測試完成並下達口令「
      git -C "<BaseWorktreePath>" status --porcelain
      ```
    - 若 `<TaskWorktreePath>` 有未提交的微調，先依 `rb-quick` 收尾三守門員確認測試全綠並 Commit；若 `<BaseWorktreePath>` 有未提交的變更，立刻暫停並提醒使用者先清理或 Stash `<BaseWorktreePath>`。
+3. **先把本地 `<BaseBranch>` 與遠端同步（pull，不 push）**：
+   - 檢查 `<BaseBranch>` 是否有 upstream：
+     ```bash
+     git -C "<BaseWorktreePath>" rev-parse --abbrev-ref "<BaseBranch>@{upstream}"
+     ```
+   - **有 upstream**：執行 `git -C "<BaseWorktreePath>" pull --ff-only`，把遠端新的 commit 拉進本地 `<BaseBranch>`，讓 Step 2 合進任務分支的是「含遠端最新變更」的版本，遠端衝突在任務 Worktree 就會浮現。
+   - **`pull --ff-only` 失敗**：代表本地 `<BaseBranch>` 有尚未 push 的 commit，或已與遠端分岔。**立刻停止並回報**，列出 `git -C "<BaseWorktreePath>" log --oneline "<BaseBranch>@{upstream}"..."<BaseBranch>"` 的雙邊差異，交由使用者決定，不自動 rebase、merge 或強推。
+   - **沒有 upstream**（純本地分支）：跳過本步驟，並在回報中註明「`<BaseBranch>` 無 upstream，未同步遠端」。
+   - 本步驟只讀取遠端，不違反 Step 4「嚴禁自動 `git push`」鐵律。
 
-- **完成條件（Completion Criterion）**：已確認 `<BaseBranch>`、`<BaseWorktreePath>`、`<TaskWorktreePath>` 與 `<TaskBranch>`，且雙邊工作區的 `git status --porcelain` 皆為空（乾淨無未提交修改）。
+- **完成條件（Completion Criterion）**：已確認 `<BaseBranch>`、`<BaseWorktreePath>`、`<TaskWorktreePath>` 與 `<TaskBranch>`，雙邊工作區的 `git status --porcelain` 皆為空（乾淨無未提交修改），且本地 `<BaseBranch>` 已 `pull --ff-only` 同步遠端（無 upstream 時已註明跳過；pull 失敗時已停止回報）。
 
 ---
 
 ## Step 2：第一步——在任務 Worktree 先 merge 最新 `<BaseBranch>`（含 Matt 五步法解衝突與重跑測試）
 
-為了不在主分支上直接硬解衝突弄髒環境，**一律先在任務 Worktree (`<TaskWorktreePath>`) 將最新的本地 `<BaseBranch>` 合入 `<TaskBranch>`**：
+為了不在主分支上直接硬解衝突弄髒環境，**一律先在任務 Worktree (`<TaskWorktreePath>`) 將 Step 1 已與遠端同步的本地 `<BaseBranch>` 合入 `<TaskBranch>`**：
 
 1. **在任務 Worktree 執行反向同步合併**：
    ```bash

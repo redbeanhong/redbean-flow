@@ -120,16 +120,17 @@
 
 1. 從交接檔讀取 `來源基準分支 (Base Branch)`，並透過 `git worktree list` 取得 `<BaseWorktreePath>` 與當前任務分支 `<TaskBranch>`。
 2. 確認兩邊 Worktree 所有修改皆已 Commit 乾淨。
-3. **第一步（先在任務 Worktree merge 最新 `<BaseBranch>` 解衝突並跑測試）**：
+3. **先同步遠端**：`<BaseBranch>` 有 upstream 時，在 `<BaseWorktreePath>` 執行 `git pull --ff-only`；失敗（本地有未 push 的 commit 或已分岔）就停下回報，不自動處理。只拉不推。
+4. **第一步（先在任務 Worktree merge 最新 `<BaseBranch>` 解衝突並跑測試）**：
    - 在當前任務 Worktree 執行 `git merge "<BaseBranch>"`。
    - 若有衝突或合入新變更，依五步法解衝突（保留雙方意圖、嚴禁 `--abort`），並**重新執行專案自動化測試**確認全綠且 Commit 完成。
-4. **第二步（切回 `<BaseBranch>` 執行 `--no-ff` 合併）**：
+5. **第二步（切回 `<BaseBranch>` 執行 `--no-ff` 合併）**：
    ```bash
    git -C "<BaseWorktreePath>" checkout "<BaseBranch>"
    git -C "<BaseWorktreePath>" merge --no-ff "<TaskBranch>"
    ```
-5. **歸檔審查包**：將 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 移至 `審核/結束/`。
-6. 將看板狀態更新為「Done (completed)」（**絕不自動執行 `git push`**，提示使用者檢查無誤後自行 push）：
+6. **歸檔審查包**：將 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md` 移至 `審核/結束/`。
+7. 將看板狀態更新為「Done (completed)」（**絕不自動執行 `git push`**，提示使用者檢查無誤後自行 push）：
    ```bash
    orca worktree set --worktree current --workspace-status completed
    ```

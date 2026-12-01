@@ -298,6 +298,7 @@ if ($null -ne $mergeContent) {
     Assert-True ($mergeContent -match 'git merge' -and $mergeContent -match '<BaseBranch>' -and $mergeContent -match 'git status --porcelain') "skills/rb-merge/SKILL.md covers clean working tree check and merging <BaseBranch> into task worktree first"
     Assert-True ($mergeContent -match 'resolving-merge-conflicts' -and $mergeContent -match '--abort') "skills/rb-merge/SKILL.md covers Matt Pocock 5-step conflict resolution, forbids git merge --abort, and reruns automated tests"
     Assert-True ($mergeContent -match '--no-ff' -and $mergeContent -match '<TaskBranch>' -and $mergeContent -match 'completed' -and $mergeContent -match 'git push') "skills/rb-merge/SKILL.md covers git merge --no-ff <TaskBranch> on <BaseBranch>, workspace-status completed, and strictly no auto git push"
+    Assert-True ($mergeContent -match 'pull --ff-only' -and $mergeContent -match '@\{upstream\}') "skills/rb-merge/SKILL.md syncs <BaseBranch> with its upstream via pull --ff-only before merging into the task worktree"
 }
 
 $cleanupContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-cleanup/SKILL.md"

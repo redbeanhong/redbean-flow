@@ -87,7 +87,7 @@ flowchart TD
         ARCH --> AUDIT["4c. 另開獨立審核員 AI (rb-code-review)<br/>對 git diff BaseBranch...HEAD 唯讀三軸快篩:<br/>1. 規格 (Spec) 2. 鐵則與壞味道 (smells.md) 3. 資安風險<br/>產出雙層審查報告 (400字極簡摘要 + 詳細問題清單)<br/>不自動退回重派"]
         AUDIT --> REV["對話窗貼出 400 字摘要 & 完整明細存於 審核/review.md<br/>更新看板為 in-review 由人類裁決"]
         REV -- "人類決定依 review.md 明細微調" --> Q
-        REV -- "人類驗收通過: 合併" --> MERGE["5. rb-merge (合併回基準分支)<br/>任務 Worktree 先 merge 最新 Base + 解衝突 + 跑測試<br/>➔ Base Worktree 執行 git merge --no-ff 任務分支<br/>(設為 completed，絕不自動 git push)"]
+        REV -- "人類驗收通過: 合併" --> MERGE["5. rb-merge (合併回基準分支)<br/>先 pull --ff-only 同步遠端 Base ➔ 任務 Worktree merge Base + 解衝突 + 跑測試<br/>➔ Base Worktree 執行 git merge --no-ff 任務分支<br/>(設為 completed，絕不自動 git push)"]
         MERGE -- "人類 push 後下令收掉工作區" --> CLEAN["6. rb-cleanup (收掉工作區)<br/>防呆檢查已合併且乾淨 ➔ 切回主 Repo ➔ orca worktree rm --delete-branch"]
     end
 ```
@@ -166,7 +166,7 @@ v2 把設定從 README 移到 `rb-flow.yml`、範本拆成 `_Global_Doc` 與 `_P
 | **`rb-arch-update`** | 4b. 架構藍圖同步 | 所有子單完成後由工頭統一檢查 `git diff <BaseBranch>...HEAD`，同步更新 `doc/arch/` 藍圖並 Commit。 |
 | **`rb-code-review`** | 4c. 獨立唯讀總審 | 另開獨立審核員 Session，針對 `git diff <BaseBranch>...HEAD` 與 `smells.md`（Fowler 12 項壞味道基線）做唯讀三軸快篩；**對話窗維持 400 字內極簡摘要，完整詳細問題清單（含嚴重度、檔案位置、行號、建議）寫入 `審核/YYYY-MM-DD-<摘要>-review.md`**，交人類裁決（不自動退回重派）。 |
 | **`rb-quick`** | ⚡ 快速微調通道 | 支援草稿直通車、In-Review 微調（可對照 `review.md` 行號精準修補）、日常小修三種入口；免拷問與免拆單，強制綁定「鐵則 + 自動化測試全綠 + 藍圖同步」三守門員。 |
-| **`rb-merge`** | 5. 合併回基準分支 | 先在任務 Worktree merge 最新 `<BaseBranch>` 並依五步法解衝突與重跑測試；再到 `<BaseBranch>` 執行 `git merge --no-ff <TaskBranch>`；絕不自動 `git push`。 |
+| **`rb-merge`** | 5. 合併回基準分支 | 先 `pull --ff-only` 同步遠端 `<BaseBranch>`（失敗即停下回報），再在任務 Worktree merge `<BaseBranch>` 並依五步法解衝突與重跑測試；再到 `<BaseBranch>` 執行 `git merge --no-ff <TaskBranch>`；絕不自動 `git push`。 |
 | **`rb-cleanup`** | 6. 收掉工作區 | 硬性防呆檢查已合併且工作區乾淨；先 `Set-Location "<MainRepoPath>"` 避開 Windows 資料夾佔用鎖定，再執行 `orca worktree rm --delete-branch`。 |
 
 ---

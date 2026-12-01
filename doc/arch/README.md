@@ -58,7 +58,7 @@ redbean-flow/
 │   │   ├── SKILL.md
 │   │   └── smells.md                      # Fowler 12 項程式碼壞味道基線 (漸進式揭露附檔)
 │   ├── rb-quick/SKILL.md                  # [快速通道] 三種輕量入口 + 強制收尾三守門員
-│   ├── rb-merge/SKILL.md                  # [階段5] 先在任務 Worktree merge Base 解衝突測試，再 --no-ff 合併
+│   ├── rb-merge/SKILL.md                  # [階段5] 先 pull --ff-only 同步遠端 Base，任務 Worktree merge Base 解衝突測試，再 --no-ff 合併
 │   └── rb-cleanup/SKILL.md                # [階段6] 安全防呆檢查、切回主 Repo 與移除 Worktree
 └── tests/
     └── validate-skills.ps1                # PowerShell 自動化結構與技能契約驗證腳本
