@@ -14,7 +14,8 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
    - 未設定或 `mode: default`：照本技能原文執行。
    - `mode: extend`：讀取 `use:` 指向的檔案（以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，供不進共用 repo 的個人規則使用；絕對路徑照用；其他一律相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
    - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
-5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<ArchMaintain>`（`arch_maintain`）、`<ArchDir>`（`arch_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+6. `<ArchMaintain>`、`<ArchDir>` 只在本技能後文用到時才檢查：鍵不存在就停止並回報「全域設定缺少 `arch_maintain`／`arch_dir`，請執行 `rb-root-init` 補齊」；`arch_maintain` 不是 `true`／`false`，或 `arch_dir` 不是相對於 repo 根目錄、以 `/` 結尾的子目錄（不可為 `./`、`/` 或空字串），就停止並回報，不自動修正或退回預設值。
 
 - **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
 <!-- rb-config:end -->
@@ -72,17 +73,15 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 2. **硬性門檻**：測試結果必須為 **0 失敗（Exit Code `0`，全綠通過）**。若測試失敗，必須在當前步驟修復直到全綠，測試未全綠前嚴禁宣稱完成。
 
 ### 守門員 3：架構藍圖同步檢查（Architecture Blueprint Gate - `rb-arch-update`）
-1. 載入並執行 `rb-arch-update` 技能的檢查判準，檢視本次 `git diff` 是否影響 `doc/arch/` 架構藍圖（目錄結構、模組職責、公開介面、資料表 Schema）。
-2. **有影響**：立即同步更新 `doc/arch/README.md`（或對應模組藍圖文件）。
-3. **無影響**：在完工回報中明確輸出「**經檢查無需更新 `doc/arch/` 藍圖**」。
+1. 執行 `rb-arch-update`，依其輸出處理（已更新、無需更新或未啟用三者之一；無影響時會輸出「經檢查無需更新」聲明）。
 
-- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
+- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（`rb-arch-update` 已完成，已是更新、無需更新或未啟用三者之一）。
 
 ---
 
 ## Step 3：提交變更與歸檔收尾（Commit & Archive）
 
-1. 將本次修改的程式碼、測試、（入口 B 的）對應 Spec 微調紀錄、（若有更新的）`doc/arch/` 藍圖一併執行 Git Commit：
+1. 將本次修改的程式碼、測試、（入口 B 的）對應 Spec 微調紀錄、（若有更新的）藍圖一併執行 Git Commit：
    ```bash
    git add -A
    git commit -m "<type>: <簡明描述本次快速微調內容>"

@@ -69,9 +69,12 @@ if ($null -ne $versionContent) {
 }
 if ($null -ne $readmeContent) {
     Assert-True ($readmeContent -match 'Quick Start' -and $readmeContent -match 'Orca >=') "README.md includes Quick Start section and Orca version compatibility"
+    Assert-True (($readmeContent -match 'arch_maintain') -and ($readmeContent -match 'arch_dir')) "README.md documents arch_maintain and arch_dir"
 }
 Test-FileNonEmpty -RelativePath "doc/arch/README.md" | Out-Null
 Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep") -PathType Leaf) "doc/arch/adr/.gitkeep exists"
+$adr0002Path = "doc/arch/adr/0002-" + [regex]::Unescape("\u85CD\u5716\u7DAD\u8B77\u6536\u6582\u8207\u8A2D\u5B9A\u539F\u5247") + ".md"
+Test-FileNonEmpty -RelativePath $adr0002Path | Out-Null
 Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
 
 Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
@@ -91,14 +94,14 @@ if ($null -ne $globalReadme) {
 }
 
 if ($null -ne $globalFlow) {
-    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'branch_pattern:', 'version_from_base:', 'iron_rules:', 'spec_dir:', 'skills:')
+    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'branch_pattern:', 'version_from_base:', 'iron_rules:', 'spec_dir:', 'arch_maintain:', 'arch_dir:', 'skills:')
     $missingKeys = @()
     foreach ($key in $requiredKeys) {
         if ($globalFlow -notmatch ('(?m)' + [regex]::Escape($key))) {
             $missingKeys += $key
         }
     }
-    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, branch_pattern, version_from_base, iron_rules, spec_dir, skills)"
+    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, branch_pattern, version_from_base, iron_rules, spec_dir, arch_maintain, arch_dir, skills)"
     if ($missingKeys.Count -gt 0) {
         Write-Host "   -> Missing keys: $($missingKeys -join ', ')" -ForegroundColor Yellow
     }
@@ -107,7 +110,7 @@ if ($null -ne $globalFlow) {
 foreach ($pillarTpl in @("templates/project-AGENTS.md", "templates/arch-README.md")) {
     $pillarContent = Test-FileNonEmpty -RelativePath $pillarTpl
     if ($null -ne $pillarContent) {
-        Assert-True (($pillarContent -match [regex]::Escape('<IronRules>')) -and ($pillarContent -match [regex]::Escape('<SpecDir>')) -and ($pillarContent -notmatch [regex]::Escape('.opencode/skills/rb-iron-rules'))) "$pillarTpl uses <IronRules>/<SpecDir> placeholders instead of hardcoded default paths"
+        Assert-True (($pillarContent -match [regex]::Escape('<IronRules>')) -and ($pillarContent -match [regex]::Escape('<SpecDir>')) -and ($pillarContent -match [regex]::Escape('<ArchDir>')) -and ($pillarContent -notmatch [regex]::Escape('.opencode/skills/rb-iron-rules'))) "$pillarTpl uses <IronRules>/<SpecDir>/<ArchDir> placeholders instead of hardcoded default paths"
     }
 }
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
@@ -242,11 +245,15 @@ if ($null -ne $tddContent) {
     Assert-True ($tddContent -match '3' -and ($tddContent -match 'Circuit Breaker' -or $tddContent -match [regex]::Escape([regex]::Unescape("\u7194\u65B7")))) "skills/rb-tdd/SKILL.md includes 3-consecutive-failure circuit breaker rule"
 }
 
-# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0)
+# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0), 未啟用藍圖維護 (\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77)
 $kwNoArchUpdate = [regex]::Unescape("\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0")
+$kwArchDisabled = [regex]::Unescape("\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77")
+$kwRunProjectInit = [regex]::Unescape("\u8ACB\u5148\u57F7\u884C") + ' `rb-project-init`'
 $archUpdateContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-arch-update/SKILL.md"
 if ($null -ne $archUpdateContent) {
-    Assert-True ($archUpdateContent -match 'doc/arch/' -and $archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md covers syncing doc/arch/ and explicit '$kwNoArchUpdate' statement when unchanged"
+    Assert-True ($archUpdateContent -match [regex]::Escape('<ArchDir>') -and $archUpdateContent -match [regex]::Escape('<ArchMaintain>')) "skills/rb-arch-update/SKILL.md uses <ArchDir> and <ArchMaintain> placeholders instead of a hardcoded blueprint path"
+    Assert-True ($archUpdateContent -match [regex]::Escape($kwArchDisabled) -and $archUpdateContent -match [regex]::Escape($kwRunProjectInit)) "skills/rb-arch-update/SKILL.md skips '$kwArchDisabled' and asks to run 'rb-project-init' when the index is missing"
+    Assert-True ($archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md keeps the explicit '$kwNoArchUpdate' statement when unchanged"
 }
 
 # 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E), 詳細問題清單 (\u8A73\u7D30\u554F\u984C\u6E05\u55AE)
@@ -401,6 +408,11 @@ if ($null -ne $rbBaseline) {
                      ($rbBaseline -match '_Global_Doc') -and
                      ($rbBaseline -match [regex]::Escape($rbKwStop))
     Assert-True $rbHasKeywords "Step 0 block mentions rb-flow.yml, default, extend, _Global_Doc and stop-handling keyword"
+    Assert-True (($rbBaseline -match [regex]::Escape('<ArchMaintain>')) -and ($rbBaseline -match [regex]::Escape('<ArchDir>'))) "Step 0 block resolves <ArchMaintain> and <ArchDir>"
+    $rbKwFillIn = [regex]::Unescape("\u88DC\u9F4A")
+    $rbKwTrailingSlash = [regex]::Unescape('\u4EE5 `/` \u7D50\u5C3E')
+    $rbArchRuleOk = ($rbBaseline -match ('rb-root-init[^\r\n]{0,10}' + [regex]::Escape($rbKwFillIn))) -and ($rbBaseline -match [regex]::Escape($rbKwTrailingSlash))
+    Assert-True $rbArchRuleOk "Step 0 block includes arch_maintain/arch_dir validation rules (rb-root-init fill-in and trailing slash)"
     Assert-True (($rbBaseline -match [regex]::Escape('<ProjectName>_Doc/')) -and ($rbBaseline -match [regex]::Escape('<WorkspaceRoot>'))) "Step 0 block resolves use: paths starting with <ProjectName>_Doc/ against <WorkspaceRoot> (personal rules outside the shared repo)"
 }
 
@@ -507,6 +519,114 @@ foreach ($scanRoot in @('skills', 'templates')) {
 Assert-True ($legacyRefs.Count -eq 0) "skills/ and templates/ contain no legacy $oldTplName references"
 if ($legacyRefs.Count -gt 0) {
     $legacyRefs | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n=== 10. Validate Blueprint Maintenance Convergence (ArchDir/ArchMaintain switch) ===" -ForegroundColor Cyan
+$rbArchSwitchSkills = @("rb-arch-update", "rb-implement", "rb-quick")
+$rbDocArchHits = @()
+foreach ($sk in $rbArchSwitchSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match 'doc/arch') { $rbDocArchHits += $sk }
+}
+Assert-True ($rbDocArchHits.Count -eq 0) "rb-arch-update/rb-implement/rb-quick mention no 'doc/arch' outside Step 0 (including frontmatter)"
+if ($rbDocArchHits.Count -gt 0) {
+    Write-Host "   -> Hardcoded doc/arch in: $($rbDocArchHits -join ', ')" -ForegroundColor Yellow
+}
+
+$rbKwRunArchUpdate = [regex]::Unescape("\u57F7\u884C") + ' `rb-arch-update`'
+$rbKwSyncUpdate = [regex]::Unescape("\u540C\u6B65\u66F4\u65B0")
+$rbMaintainDescHits = @()
+foreach ($sk in @("rb-implement", "rb-quick")) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if (($body -match [regex]::Escape($rbKwSyncUpdate)) -and ($body -match 'README\.md')) { $rbMaintainDescHits += "$sk keeps a '同步更新 README.md' blueprint maintenance description" }
+    if ($body -notmatch [regex]::Escape($rbKwRunArchUpdate)) { $rbMaintainDescHits += "$sk does not contain '執行 rb-arch-update'" }
+}
+Assert-True ($rbMaintainDescHits.Count -eq 0) "rb-implement/rb-quick delegate to '執行 rb-arch-update' and no longer describe blueprint index maintenance themselves"
+if ($rbMaintainDescHits.Count -gt 0) {
+    $rbMaintainDescHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$kwCoordinatorPrompt = [regex]::Unescape("\u5168\u90E8\u5B8C\u6210\u5F8C\u57F7\u884C rb-arch-update")
+$kwForbiddenPrompt = [regex]::Unescape("\u66F4\u65B0 doc/arch/ \u85CD\u5716")
+$promptFiles = @("skills/rb-implement/SKILL.md", "README.md", "templates/_Global_Doc/README.md")
+$promptHits = @()
+foreach ($pf in $promptFiles) {
+    $full = Join-Path $repoRoot $pf
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c -notmatch [regex]::Escape($kwCoordinatorPrompt)) { $promptHits += "$pf missing '$kwCoordinatorPrompt'" }
+    if ($c -match [regex]::Escape($kwForbiddenPrompt)) { $promptHits += "$pf still contains '$kwForbiddenPrompt'" }
+}
+Assert-True ($promptHits.Count -eq 0) "Coordinator prompt in rb-implement/README/templates uses the shared '$kwCoordinatorPrompt' string and no longer hardcodes 'doc/arch/'"
+if ($promptHits.Count -gt 0) {
+    $promptHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n=== 11. Validate ArchDir readers, code-review switch and ADR switch ===" -ForegroundColor Cyan
+$rbReaderSkills = @("rb-draft", "rb-grill", "rb-tdd", "rb-code-review", "rb-to-spec")
+$rbReaderDocArchHits = @()
+foreach ($sk in $rbReaderSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match 'doc/arch') { $rbReaderDocArchHits += $sk }
+}
+$smellsBody = Get-ContentWithoutStep0 "skills/rb-code-review/smells.md"
+if ($smellsBody -match 'doc/arch') { $rbReaderDocArchHits += "skills/rb-code-review/smells.md" }
+Assert-True ($rbReaderDocArchHits.Count -eq 0) "rb-draft/rb-grill/rb-tdd/rb-code-review/rb-to-spec and smells.md mention no 'doc/arch' outside Step 0 (including frontmatter)"
+if ($rbReaderDocArchHits.Count -gt 0) {
+    Write-Host "   -> Hardcoded doc/arch in: $($rbReaderDocArchHits -join ', ')" -ForegroundColor Yellow
+}
+
+$rbKwNoArchIndex = [regex]::Unescape("\u672C\u5C08\u6848\u6C92\u6709\u85CD\u5716\u7D22\u5F15")
+$rbReaderPlaceholderMissing = @()
+foreach ($sk in @("rb-draft", "rb-grill", "rb-tdd", "rb-code-review")) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -notmatch [regex]::Escape('<ArchDir>')) { $rbReaderPlaceholderMissing += "$sk missing <ArchDir>" }
+    if ($body -notmatch [regex]::Escape($rbKwNoArchIndex)) { $rbReaderPlaceholderMissing += "$sk missing '$rbKwNoArchIndex'" }
+}
+Assert-True ($rbReaderPlaceholderMissing.Count -eq 0) "rb-draft/rb-grill/rb-tdd/rb-code-review use <ArchDir> and note '$rbKwNoArchIndex'"
+if ($rbReaderPlaceholderMissing.Count -gt 0) {
+    $rbReaderPlaceholderMissing | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$rbKwArchDisabledCodeReview = [regex]::Unescape("\u672C\u5C08\u6848\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77")
+$rbCodeReviewBody = Get-ContentWithoutStep0 "skills/rb-code-review/SKILL.md"
+Assert-True (($rbCodeReviewBody -match [regex]::Escape('<ArchMaintain>')) -and ($rbCodeReviewBody -match [regex]::Escape($rbKwArchDisabledCodeReview))) "rb-code-review uses <ArchMaintain> and states '$rbKwArchDisabledCodeReview' when disabled"
+$rbKwSyncState = [regex]::Unescape("\u9435\u5247\u8207\u85CD\u5716\u540C\u6B65\u72C0\u614B")
+Assert-True ($rbCodeReviewBody -match [regex]::Escape($rbKwSyncState)) "rb-code-review review template uses '$rbKwSyncState' wording"
+
+$rbToSpecBodyForAdr = Get-ContentWithoutStep0 "skills/rb-to-spec/SKILL.md"
+$rbKwArchAdrPath = [regex]::Escape('<ArchDir>adr/')
+$rbKwSkipAdr = [regex]::Unescape("\u7565\u904E")
+$rbAdrOk = ($rbToSpecBodyForAdr -match $rbKwArchAdrPath) -and
+           ($rbToSpecBodyForAdr -match ('<ArchMaintain>[^\r\n]{0,80}' + [regex]::Escape($rbKwSkipAdr)))
+Assert-True $rbAdrOk "rb-to-spec writes ADRs under <ArchDir>adr/ and skips them when <ArchMaintain> is false"
+
+Write-Host "`n=== 12. Validate rb-project-init arch switch and global doc/arch scan ===" -ForegroundColor Cyan
+$projInitArchBody = Get-ContentWithoutStep0 'skills/rb-project-init/SKILL.md'
+$kwNoBlueprintFiles = [regex]::Unescape("\u4E0D\u5EFA\u7ACB\u4EFB\u4F55\u85CD\u5716")
+$projInitArchOk = ($projInitArchBody -match 'arch_maintain') -and
+                  ($projInitArchBody -match 'arch_dir') -and
+                  ($projInitArchBody -match [regex]::Escape('<ArchMaintain>')) -and
+                  ($projInitArchBody -match [regex]::Escape('/<ArchDir>')) -and
+                  ($projInitArchBody -match [regex]::Escape($kwNoBlueprintFiles))
+Assert-True $projInitArchOk "skills/rb-project-init/SKILL.md asks arch_maintain/arch_dir, uses <ArchMaintain>/<ArchDir>, the /<ArchDir> exclude and '$kwNoBlueprintFiles' when disabled"
+Assert-True ($projInitArchBody -notmatch [regex]::Escape('/doc/arch/')) "skills/rb-project-init/SKILL.md no longer hardcodes the '/doc/arch/' exclude rule"
+
+$projectAgentsContent = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes((Join-Path $repoRoot 'templates/project-AGENTS.md')))
+Assert-True (($projectAgentsContent -match [regex]::Escape('<ArchDir>')) -and ($projectAgentsContent -notmatch 'doc/arch')) "templates/project-AGENTS.md uses <ArchDir> and no longer hardcodes doc/arch"
+
+$rbGlobalDocArchHits = @()
+foreach ($skDir in Get-ChildItem -LiteralPath (Join-Path $repoRoot 'skills') -Directory) {
+    $skRel = "skills/$($skDir.Name)/SKILL.md"
+    if (Test-Path -LiteralPath (Join-Path $repoRoot $skRel) -PathType Leaf) {
+        $body = Get-ContentWithoutStep0 $skRel
+        if ($body -match 'doc/arch') { $rbGlobalDocArchHits += $skRel }
+    }
+}
+$smellsGlobalBody = Get-ContentWithoutStep0 'skills/rb-code-review/smells.md'
+if ($smellsGlobalBody -match 'doc/arch') { $rbGlobalDocArchHits += 'skills/rb-code-review/smells.md' }
+Assert-True ($rbGlobalDocArchHits.Count -eq 0) "No 'doc/arch' appears in any skills/*/SKILL.md or smells.md outside the Step 0 config block (including frontmatter)"
+if ($rbGlobalDocArchHits.Count -gt 0) {
+    $rbGlobalDocArchHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
 
 if ($failed -gt 0) {

@@ -27,7 +27,7 @@
    - **程式碼（Code）** ➔ **【實際是怎樣】**（唯一事實準則 Single Source of Truth）
    - **規格（Spec）** ➔ **【這次要完成什麼】**（單次任務目標、User Stories 與測試邊界 Seams）
 4. **雙軌彈性開發流水線（標準通道 + `rb-quick` 快速通道）**：
-   - **標準通道（大功能 / 複雜變更）**：`rb-draft`（草稿確認）➔ `rb-grill`（批次多輪拷問）➔ `rb-to-spec`（公私轉換與拆單 `-a/-b`）➔ `rb-implement`（工頭開 Worktree 依序派發 `rb-tdd` ➔ `rb-arch-update` ➔ 獨立審核員 `rb-code-review`）➔ `rb-merge` ➔ `rb-cleanup`。
+   - **標準通道（大功能 / 複雜變更）**：`rb-draft`（草稿確認）➔ `rb-grill`（批次多輪拷問）➔ `rb-to-spec`（公私轉換與拆單 `-a/-b`）➔ `rb-implement`（工頭開 Worktree 依序派發 `rb-tdd`，全部完成後執行 rb-arch-update，再由獨立審核員 `rb-code-review` 總審）➔ `rb-merge` ➔ `rb-cleanup`。
    - **快速通道 `rb-quick`（小微調 / 多個小修改）**：支援「草稿確認後直通 `rb-quick`」、「In-Review 驗收微調」或「日常單一小修」，免拷問與免拆單，但強制綁定**收尾三守門員（鐵則核對 + 自動化測試全綠 + `rb-arch-update` 藍圖同步檢查）**。
 
 ---
@@ -76,13 +76,13 @@ flowchart TD
         G -- "所有問題已確認 (0 待回答)" --> S["垂直切片拆單 (-a, -b...) + 約定 Seams"]
         S --> P_SPEC["團隊 Repo: specs/<br/>YYYY-MM-DD-摘要-a.md<br/>YYYY-MM-DD-摘要-b.md"]
         S --> P_HAND["個人工作區: 待派工/<br/>YYYY-MM-DD-摘要-a.md (含 Base Branch & 相依性)<br/>YYYY-MM-DD-摘要-b.md"]
-        S -. 重大技術取捨 .-> P_ADR["團隊 Repo: doc/arch/adr/<br/>NNNN-決策名稱.md"]
+        S -. 重大技術取捨 .-> P_ADR["團隊 Repo: &lt;arch_dir&gt;/adr/<br/>NNNN-決策名稱.md"]
     end
 
     subgraph 階段4至6_Orca多代理派工與收尾 ["4~6. 實作、強制收尾守門員與合併回收"]
         P_HAND --> M["4. 派工工頭 (rb-implement)<br/>基於 Base Branch 建新 Worktree & Commit Specs"]
         M --> W["4a. 實作 AI (rb-tdd)<br/>依序開發子單 -a, -b (僅在約定 Seams 寫測試)<br/>單一子單連敗 3 次熔斷；工頭退回 2 次設 needs-you"]
-        W --> ARCH["4b. 工頭執行藍圖同步 (rb-arch-update)<br/>檢查並更新 doc/arch/ 藍圖"]
+        W --> ARCH["4b. 工頭執行 rb-arch-update<br/>依 arch_dir 更新藍圖（arch_maintain: false 時略過）"]
         Q --> ARCH
         ARCH --> AUDIT["4c. 另開獨立審核員 AI (rb-code-review)<br/>對 git diff BaseBranch...HEAD 唯讀三軸快篩:<br/>1. 規格 (Spec) 2. 鐵則與壞味道 (smells.md) 3. 資安風險<br/>產出雙層審查報告 (400字極簡摘要 + 詳細問題清單)<br/>不自動退回重派"]
         AUDIT --> REV["對話窗貼出 400 字摘要 & 完整明細存於 審核/review.md<br/>更新看板為 in-review 由人類裁決"]
@@ -103,7 +103,7 @@ flowchart TD
 | **待派工交接 (Handoff)** | 對應 Spec 路徑、來源基準分支 (Base Branch)、相依性 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` | `YYYY-MM-DD-<摘要>-a.md` |
 | **總審審查報告 (Review)** | 獨立審核員雙層報告（上半部 400 字三軸摘要 + 下半部詳細問題清單，合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
 | **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md`（預設值，可由 `rb-flow.yml` 的 `iron_rules` 覆蓋） | `SKILL.md` |
-| **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/` 與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
+| **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/`（預設值，可由 `rb-flow.yml` 的 `arch_dir` 覆蓋；`arch_maintain: false` 時 rb 不建立、不維護）與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
 | **3. 程式碼 (Code)** | **【實際是怎樣】** 唯一事實準則 (Single Source of Truth) | **團隊 Repo** 專案程式碼目錄 | 依專案語言規範 |
 | **4. 正式規格 (Spec)** | **【這次要完成什麼】** 問題、User Stories、實作與 Testing Seams | **團隊 Repo** `specs/`（預設值，可由 `rb-flow.yml` 的 `spec_dir` 覆蓋） | `YYYY-MM-DD-<摘要>-a.md` |
 
@@ -134,6 +134,7 @@ flowchart TD
   - `branch_pattern` / `version_from_base`：`rb-implement` 組派工分支名稱的格式（預設 `<Type>/<Version>/<TaskName>`）與從 BaseBranch 擷取版本段的 regex（預設 `^rel/([^/]+)/`）；BaseBranch 是 `default_base_branch` 時不帶版本段。
   - `vcs_mode`：`A`（團隊共享）或 `B`（`.git/info/exclude` 本地隱身），一律寫在專案設定。
   - `iron_rules` / `spec_dir`：鐵則與正式規格的位置，相對於專案 repo 根目錄。
+  - `arch_maintain` / `arch_dir`：是否由 rb 建立並維護藍圖（預設 `true`）與藍圖目錄（預設 `doc/arch/`，相對於專案 repo 根目錄、以 `/` 結尾）；索引固定 `<arch_dir>/README.md`、ADR 固定 `<arch_dir>/adr/`；`arch_maintain: false` 時 rb 只讀不寫（不建立、不更新、不寫 ADR）。
 - **`skills.*` 的 `default` 與 `extend`**：
   - `mode: default`：照技能原文執行。
   - `mode: extend`：用 `use:` 指向單一規則檔（預設相對於專案 repo 根目錄；以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，給不進共用 repo 的個人規則用；也可寫絕對路徑），該檔**只能加規則，不能改技能步驟、產出物與檔案位置**；規則衝突以該檔為準。
@@ -164,9 +165,9 @@ v2 把設定從 README 移到 `rb-flow.yml`、範本拆成 `_Global_Doc` 與 `_P
 | **`rb-to-spec`** | 3. 公私轉換與拆單 | 記錄來源基準分支（Base Branch）；依垂直切片拆分為 Flash 友善的 `-a`、`-b` 子單並預先確認 Testing Seams；自動歸檔草稿與拷問至 `結束/`。 |
 | **`rb-implement`** | 4. 工頭派工編排 | 建立新 Worktree 並 Commit Specs；啟動工頭依序派發子單給實作 AI（嚴守 Orca 事件喚醒鐵律）；工頭驗收退回 2 次失敗即設 `needs-you` 熔斷。 |
 | **`rb-tdd`** | 4a. 紅綠燈實作 | 實作 AI 僅在約定 Seams 採垂直切片（Red ➔ Green）寫測試與實作；禁止三大測試反模式；單一子單連續 3 次測試失敗即熔斷回報。 |
-| **`rb-arch-update`** | 4b. 架構藍圖同步 | 所有子單完成後由工頭統一檢查 `git diff <BaseBranch>...HEAD`，同步更新 `doc/arch/` 藍圖並 Commit。 |
+| **`rb-arch-update`** | 4b. 架構藍圖同步 | 所有子單完成後由工頭執行 `git diff <BaseBranch>...HEAD`，依 `arch_dir` 更新藍圖；`arch_maintain: false` 時略過（未啟用藍圖維護）。 |
 | **`rb-code-review`** | 4c. 獨立唯讀總審 | 另開獨立審核員 Session，針對 `git diff <BaseBranch>...HEAD` 與 `smells.md`（Fowler 12 項壞味道基線）做唯讀三軸快篩；**對話窗維持 400 字內極簡摘要，完整詳細問題清單（含嚴重度、檔案位置、行號、建議）寫入 `審核/YYYY-MM-DD-<摘要>-review.md`**，交人類裁決（不自動退回重派）。 |
-| **`rb-quick`** | ⚡ 快速微調通道 | 支援草稿直通車、In-Review 微調（可對照 `review.md` 行號精準修補）、日常小修三種入口；免拷問與免拆單，強制綁定「鐵則 + 自動化測試全綠 + 藍圖同步」三守門員。 |
+| **`rb-quick`** | ⚡ 快速微調通道 | 支援草稿直通車、In-Review 微調（可對照 `review.md` 行號精準修補）、日常小修三種入口；免拷問與免拆單，強制綁定「鐵則 + 自動化測試全綠 + `rb-arch-update` 藍圖同步（`arch_maintain: false` 時略過）」三守門員。 |
 | **`rb-merge`** | 5. 合併回基準分支 | 先 `pull --ff-only` 同步遠端 `<BaseBranch>`（失敗即停下回報），再在任務 Worktree merge `<BaseBranch>` 並依五步法解衝突與重跑測試；再到 `<BaseBranch>` 執行 `git merge --no-ff <TaskBranch>`；絕不自動 `git push`。 |
 | **`rb-cleanup`** | 6. 收掉工作區 | 硬性防呆檢查已合併且工作區乾淨；先 `Set-Location "<MainRepoPath>"` 避開 Windows 資料夾佔用鎖定，再執行 `orca worktree rm --delete-branch`。 |
 

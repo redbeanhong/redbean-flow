@@ -14,7 +14,8 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
    - 未設定或 `mode: default`：照本技能原文執行。
    - `mode: extend`：讀取 `use:` 指向的檔案（以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，供不進共用 repo 的個人規則使用；絕對路徑照用；其他一律相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
    - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
-5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<ArchMaintain>`（`arch_maintain`）、`<ArchDir>`（`arch_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+6. `<ArchMaintain>`、`<ArchDir>` 只在本技能後文用到時才檢查：鍵不存在就停止並回報「全域設定缺少 `arch_maintain`／`arch_dir`，請執行 `rb-root-init` 補齊」；`arch_maintain` 不是 `true`／`false`，或 `arch_dir` 不是相對於 repo 根目錄、以 `/` 結尾的子目錄（不可為 `./`、`/` 或空字串），就停止並回報，不自動修正或退回預設值。
 
 - **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
 <!-- rb-config:end -->
@@ -53,10 +54,10 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 2. **讀取四大審查基準文件**：
    - 本次任務的所有正式規格：交接檔列出的各「對應 Spec 路徑」
    - 專案鐵則：`<IronRules>`
-   - 架構藍圖：`doc/arch/README.md`
+   - 架構藍圖：讀 `<ArchDir>README.md`，再依索引讀相關模組藍圖；檔案不存在就略過，並在對話中提一句「本專案沒有藍圖索引，已直接檢視程式碼」。
    - **漸進式揭露壞味道基線（Context Pointer）**：讀取本技能同目錄下的 [`smells.md`](smells.md)，載入 **Fowler 12 項程式碼壞味道基線** 與兩大審核鐵律（1. 專案鐵則優先 `The repo overrides`；2. 壞味道屬於判斷建議 `Judgement call`）。
 
-- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取交接檔列出的各對應 Spec、`<IronRules>`、`doc/arch/README.md` 與同目錄的 [`smells.md`](smells.md)。
+- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取交接檔列出的各對應 Spec、`<IronRules>`、`<ArchDir>README.md`（或已說明本專案沒有藍圖索引）與同目錄的 [`smells.md`](smells.md)。
 
 ---
 
@@ -71,8 +72,8 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 - **有無超出規格範圍（Scope Creep）**：是否夾帶了屬於 `Out of Scope` 或未經要求的額外功能變更？（若有，客觀標出檔案與行號供人類裁決）。
 
 ### 軸 2：專案鐵則與壞味道（Iron Rules & Smells Axis）
-核對 `<IronRules>`、`doc/arch/` 與 [`smells.md`](smells.md)：
-- **專案鐵則與藍圖同步**：是否違反專案鐵則（如硬編碼個人路徑、漏寫 Completion Criterion、未通過自動化測試）？`doc/arch/` 藍圖是否已與新結構同步？
+核對 `<IronRules>`、專案藍圖（`<ArchDir>`）與 [`smells.md`](smells.md)：
+- **專案鐵則與藍圖同步**：是否違反專案鐵則（如硬編碼個人路徑、漏寫 Completion Criterion、未通過自動化測試）？`<ArchMaintain>` 為 `true` 時檢查藍圖（`<ArchDir>`）是否已與新結構同步；為 `false` 時不檢查，並在審查包寫「本專案未啟用藍圖維護」。
 - **Fowler 12 項壞味道掃描**：依據 [`smells.md`](smells.md) 檢查本次新增/修改的程式碼是否存在明顯壞味道（如 `Duplicated Code`、`Feature Envy`、`Shotgun Surgery`、`Primitive Obsession`、`Speculative Generality` 等），並遵守「專案鐵則優先」與「判斷建議」原則。
 
 ### 軸 3：資安與致命風險（Security & Crash Axis）
@@ -102,7 +103,7 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 - [一句話總結是否符合各對應 Spec、有無漏做或 Scope Creep，並標註對應的 Finding 編號如 #1]
 
 ### 2. 專案鐵則與壞味道（Iron Rules & Smells Axis）
-- [一句話總結鐵則與 doc/arch/ 同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]
+- [一句話總結鐵則與藍圖同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]
 
 ### 3. 資安與致命風險（Security & Crash Axis）
 - [一句話總結有無機密外洩、未驗權限、Injection/XSS 或 Crash 風險，無則寫「無資安與崩潰風險」]

@@ -14,7 +14,8 @@ description: 當開發者提出新需求、新功能想法或需要整理架構�
    - 未設定或 `mode: default`：照本技能原文執行。
    - `mode: extend`：讀取 `use:` 指向的檔案（以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，供不進共用 repo 的個人規則使用；絕對路徑照用；其他一律相對於專案 repo 根目錄），之後每一步都同時遵守；規則衝突以該檔為準，但步驟順序、產出物與檔案位置一律照本技能。
    - `mode` 是其他值，或 `use:` 檔案不存在：停止並回報，不得退回 default。
-5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+5. 本技能後文的 `<IronRules>`（`iron_rules`）、`<SpecDir>`（`spec_dir`）、`<ArchMaintain>`（`arch_maintain`）、`<ArchDir>`（`arch_dir`）、`<DefaultBaseBranch>`（`default_base_branch`）、`<GitNamingLanguage>`（`git_naming_language`）、`<VcsMode>`（`vcs_mode`）、`<CoordinatorAgentArgs>`／`<WorkerAgentArgs>`／`<ReviewerAgentArgs>`（`roles.*`）皆取自解析結果。
+6. `<ArchMaintain>`、`<ArchDir>` 只在本技能後文用到時才檢查：鍵不存在就停止並回報「全域設定缺少 `arch_maintain`／`arch_dir`，請執行 `rb-root-init` 補齊」；`arch_maintain` 不是 `true`／`false`，或 `arch_dir` 不是相對於 repo 根目錄、以 `/` 結尾的子目錄（不可為 `./`、`/` 或空字串），就停止並回報，不自動修正或退回預設值。
 
 - **完成條件（Completion Criterion）**：已得到合併後的設定與本技能的 mode；若為 `extend` 已讀畢 `use:` 檔案；任何停止條件成立時已回報並停止。
 <!-- rb-config:end -->
@@ -31,12 +32,12 @@ description: 當開發者提出新需求、新功能想法或需要整理架構�
    - 執行 `git worktree list`，取**第一行（Main Worktree / 主 Repo）**資料夾名稱作為 `<ProjectName>`（非 Git 專案則為 `_Global`）。
 2. **讀取前置背景文件**：
    - 讀取個人工作區規範：`<WorkspaceRoot>/<ProjectName>_Doc/README.md`
-   - 讀取專案架構藍圖：`doc/arch/README.md`（及相關子模組文件）
+   - 讀取專案架構藍圖：讀 `<ArchDir>README.md`，再依索引讀相關模組藍圖；檔案不存在就略過，並在對話中提一句「本專案沒有藍圖索引，已直接檢視程式碼」。
    - 讀取專案開發鐵則：`<IronRules>`
 3. **快速盤點現有程式碼結構**：
    - 針對使用者提及的功能範圍，以唯讀方式快速檢視相關模組與目錄，確保草稿方向符合現有架構事實。
 
-- **完成條件（Completion Criterion）**：已確認 `<ProjectName>` 並讀畢 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 與 `doc/arch/README.md`，掌握本次需求涉及的核心模組。
+- **完成條件（Completion Criterion）**：已確認 `<ProjectName>` 並讀畢 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`，且已讀取 `<ArchDir>README.md` 或已說明本專案沒有藍圖索引，掌握本次需求涉及的核心模組。
 
 ---
 
