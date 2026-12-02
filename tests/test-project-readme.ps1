@@ -46,15 +46,12 @@ function Invoke-ProjectReadmeCli {
     param(
         [string]$Cwd,
         [string]$WorkspaceRoot,
-        [string]$StdinJson
+        [string]$StdinJson = ''
     )
     Push-Location -LiteralPath $Cwd
     try {
-        if ($PSBoundParameters.ContainsKey('StdinJson')) {
-            $output = $StdinJson | & node $hookScript --workspace-root $WorkspaceRoot 2>$null
-        } else {
-            $output = & node $hookScript --workspace-root $WorkspaceRoot 2>$null
-        }
+        # 一律以管線送入 stdin（預設空字串），避免 CLI 繼承父程序未關閉的 stdin pipe 而永久阻塞
+        $output = $StdinJson | & node $hookScript --workspace-root $WorkspaceRoot 2>$null
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
