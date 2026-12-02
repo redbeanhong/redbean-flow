@@ -73,17 +73,15 @@ description: 當使用者需要進行快速小微調時使用，支援三種輕�
 2. **硬性門檻**：測試結果必須為 **0 失敗（Exit Code `0`，全綠通過）**。若測試失敗，必須在當前步驟修復直到全綠，測試未全綠前嚴禁宣稱完成。
 
 ### 守門員 3：架構藍圖同步檢查（Architecture Blueprint Gate - `rb-arch-update`）
-1. 載入並執行 `rb-arch-update` 技能的檢查判準，檢視本次 `git diff` 是否影響 `doc/arch/` 架構藍圖（目錄結構、模組職責、公開介面、資料表 Schema）。
-2. **有影響**：立即同步更新 `doc/arch/README.md`（或對應模組藍圖文件）。
-3. **無影響**：在完工回報中明確輸出「**經檢查無需更新 `doc/arch/` 藍圖**」。
+1. 執行 `rb-arch-update`，依其輸出處理（已更新、無需更新或未啟用三者之一；無影響時會輸出「經檢查無需更新」聲明）。
 
-- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（已同步更新 `doc/arch/` 藍圖或明確輸出「經檢查無需更新 `doc/arch/` 藍圖」）。
+- **完成條件（Completion Criterion）**：已依序通過守門員 1（符合 `<IronRules>`）、守門員 2（自動化測試執行 Exit Code `0` 全綠通過）、守門員 3（`rb-arch-update` 已完成，已是更新、無需更新或未啟用三者之一）。
 
 ---
 
 ## Step 3：提交變更與歸檔收尾（Commit & Archive）
 
-1. 將本次修改的程式碼、測試、（入口 B 的）對應 Spec 微調紀錄、（若有更新的）`doc/arch/` 藍圖一併執行 Git Commit：
+1. 將本次修改的程式碼、測試、（入口 B 的）對應 Spec 微調紀錄、（若有更新的）藍圖一併執行 Git Commit：
    ```bash
    git add -A
    git commit -m "<type>: <簡明描述本次快速微調內容>"

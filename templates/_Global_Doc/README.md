@@ -79,7 +79,7 @@
      ```
 4. **啟動派工 AI（工頭 Session）**：派工工頭的 Orca 參數見 `rb-flow.yml` 的 `roles.coordinator`：
    ```bash
-   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+   orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
    ```
 
 ---
@@ -107,7 +107,7 @@
      3. `<HandoffList>` 還有下一張子單（如 `-b`）就緊接著啟動，然後再次結束回合等待 Orca 喚醒。
    - **3 次 / 2 次熔斷機制**：實作 AI 在單一子單若連續 3 次測試失敗須停手回報；工頭驗收退回重派最多 **2 次**，若達 2 次仍失敗則停止派工，執行 `orca worktree set --worktree current --workspace-status needs-you --unread` 請人類裁決。
 5. **工頭統一執行藍圖同步（`rb-arch-update`）**：
-   - 當 `<HandoffList>` 的子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭親自檢查並同步更新 `doc/arch/` 藍圖**並 Commit。
+   - 當 `<HandoffList>` 的子單（`-a`, `-b`...）皆實作完成並移入 `待派工/結束/` 後，由**工頭執行 `rb-arch-update`**，依其輸出處理（已更新、無需更新或未啟用三者之一）。
 6. **另開獨立審核員 AI 產出雙層審查報告（`rb-code-review`）**：`roles.reviewer` 決定參數。
    - 工頭透過 `orca orchestration worker-start --environment local --worktree current <ReviewerAgentArgs> --task-title "最終唯讀三軸總審核" --spec "..."` 啟動一個**獨立唯讀的審核員 Session**（啟動後同樣立刻結束回合等待 Orca 喚醒），針對 `git diff <BaseBranch>...HEAD` 做三軸快篩（規格 Spec / 鐵則與壞味道 Iron Rules / 資安與風險 Security），產出雙層審查報告（審核員嚴禁改程式碼 Repo）。
    - **完整報告存檔、對話窗貼 400 字摘要，並由人類決定是否重派**：確認完整報告已存至 `<WorkspaceRoot>/<ProjectName>_Doc/審核/YYYY-MM-DD-<摘要>-review.md`，**不自動退回重派**，直接在對話窗貼出 400 字內的極簡審查摘要，並將看板更新為 `In review`：
@@ -158,5 +158,5 @@
 當屬於小微調（入口 A：草稿直通車；入口 B：`in-review` 驗收微調；入口 C：Master / 日常單一小修）時，可跳過 `rb-grill` 與 `rb-to-spec`，直接修改並在完工前強制執行**收尾三守門員（Exit Gates）**：
 1. **守門員 1（鐵則核對）**：確認修改符合 `rb-flow.yml` 的 `iron_rules`。
 2. **守門員 2（自動化測試全綠）**：執行專案自動化測試指令，確保 0 失敗全綠通過。
-3. **守門員 3（藍圖同步檢查 `rb-arch-update`）**：檢查是否影響 `doc/arch/` 藍圖，有影響則同步更新，無影響則明確回報「經檢查無需更新 `doc/arch/` 藍圖」。
+3. **守門員 3（藍圖同步檢查 `rb-arch-update`）**：執行 `rb-arch-update`，依其輸出處理（已更新、無需更新或未啟用三者之一）。
 *(註：入口 A 完工 Commit 後自動將草稿移入 `草稿/結束/`；入口 B 於原 Spec 底部追加 `## Review 微調紀錄`)*

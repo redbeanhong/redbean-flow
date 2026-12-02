@@ -245,11 +245,15 @@ if ($null -ne $tddContent) {
     Assert-True ($tddContent -match '3' -and ($tddContent -match 'Circuit Breaker' -or $tddContent -match [regex]::Escape([regex]::Unescape("\u7194\u65B7")))) "skills/rb-tdd/SKILL.md includes 3-consecutive-failure circuit breaker rule"
 }
 
-# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0)
+# 經檢查無需更新 (\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0), 未啟用藍圖維護 (\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77)
 $kwNoArchUpdate = [regex]::Unescape("\u7D93\u6AA2\u67E5\u7121\u9700\u66F4\u65B0")
+$kwArchDisabled = [regex]::Unescape("\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77")
+$kwRunProjectInit = [regex]::Unescape("\u8ACB\u5148\u57F7\u884C") + ' `rb-project-init`'
 $archUpdateContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-arch-update/SKILL.md"
 if ($null -ne $archUpdateContent) {
-    Assert-True ($archUpdateContent -match 'doc/arch/' -and $archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md covers syncing doc/arch/ and explicit '$kwNoArchUpdate' statement when unchanged"
+    Assert-True ($archUpdateContent -match [regex]::Escape('<ArchDir>') -and $archUpdateContent -match [regex]::Escape('<ArchMaintain>')) "skills/rb-arch-update/SKILL.md uses <ArchDir> and <ArchMaintain> placeholders instead of a hardcoded blueprint path"
+    Assert-True ($archUpdateContent -match [regex]::Escape($kwArchDisabled) -and $archUpdateContent -match [regex]::Escape($kwRunProjectInit)) "skills/rb-arch-update/SKILL.md skips '$kwArchDisabled' and asks to run 'rb-project-init' when the index is missing"
+    Assert-True ($archUpdateContent -match [regex]::Escape($kwNoArchUpdate)) "skills/rb-arch-update/SKILL.md keeps the explicit '$kwNoArchUpdate' statement when unchanged"
 }
 
 # 不自動退回重派 (\u4E0D\u81EA\u52D5\u9000\u56DE\u91CD\u6D3E), 詳細問題清單 (\u8A73\u7D30\u554F\u984C\u6E05\u55AE)
@@ -515,6 +519,46 @@ foreach ($scanRoot in @('skills', 'templates')) {
 Assert-True ($legacyRefs.Count -eq 0) "skills/ and templates/ contain no legacy $oldTplName references"
 if ($legacyRefs.Count -gt 0) {
     $legacyRefs | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n=== 10. Validate Blueprint Maintenance Convergence (ArchDir/ArchMaintain switch) ===" -ForegroundColor Cyan
+$rbArchSwitchSkills = @("rb-arch-update", "rb-implement", "rb-quick")
+$rbDocArchHits = @()
+foreach ($sk in $rbArchSwitchSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match 'doc/arch') { $rbDocArchHits += $sk }
+}
+Assert-True ($rbDocArchHits.Count -eq 0) "rb-arch-update/rb-implement/rb-quick mention no 'doc/arch' outside Step 0 (including frontmatter)"
+if ($rbDocArchHits.Count -gt 0) {
+    Write-Host "   -> Hardcoded doc/arch in: $($rbDocArchHits -join ', ')" -ForegroundColor Yellow
+}
+
+$rbKwRunArchUpdate = [regex]::Unescape("\u57F7\u884C") + ' `rb-arch-update`'
+$rbKwSyncUpdate = [regex]::Unescape("\u540C\u6B65\u66F4\u65B0")
+$rbMaintainDescHits = @()
+foreach ($sk in @("rb-implement", "rb-quick")) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if (($body -match [regex]::Escape($rbKwSyncUpdate)) -and ($body -match 'README\.md')) { $rbMaintainDescHits += "$sk keeps a '同步更新 README.md' blueprint maintenance description" }
+    if ($body -notmatch [regex]::Escape($rbKwRunArchUpdate)) { $rbMaintainDescHits += "$sk does not contain '執行 rb-arch-update'" }
+}
+Assert-True ($rbMaintainDescHits.Count -eq 0) "rb-implement/rb-quick delegate to '執行 rb-arch-update' and no longer describe blueprint index maintenance themselves"
+if ($rbMaintainDescHits.Count -gt 0) {
+    $rbMaintainDescHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$kwCoordinatorPrompt = [regex]::Unescape("\u5168\u90E8\u5B8C\u6210\u5F8C\u57F7\u884C rb-arch-update")
+$kwForbiddenPrompt = [regex]::Unescape("\u66F4\u65B0 doc/arch/ \u85CD\u5716")
+$promptFiles = @("skills/rb-implement/SKILL.md", "README.md", "templates/_Global_Doc/README.md")
+$promptHits = @()
+foreach ($pf in $promptFiles) {
+    $full = Join-Path $repoRoot $pf
+    $c = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($full))
+    if ($c -notmatch [regex]::Escape($kwCoordinatorPrompt)) { $promptHits += "$pf missing '$kwCoordinatorPrompt'" }
+    if ($c -match [regex]::Escape($kwForbiddenPrompt)) { $promptHits += "$pf still contains '$kwForbiddenPrompt'" }
+}
+Assert-True ($promptHits.Count -eq 0) "Coordinator prompt in rb-implement/README/templates uses the shared '$kwCoordinatorPrompt' string and no longer hardcodes 'doc/arch/'"
+if ($promptHits.Count -gt 0) {
+    $promptHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
 
 if ($failed -gt 0) {

@@ -62,7 +62,7 @@ description: 當使用者在討論基地說出「派工」，或當新 Worktree 
 ### 4. 啟動新 Worktree 的派工工頭（Coordinator）Session
 使用 Step 0 解析出的派工工頭 Orca 參數 `<CoordinatorAgentArgs>`，啟動派工工頭 Session：
 ```bash
-orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update 更新 doc/arch/ 藍圖，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
+orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --prompt "你是派工 AI（工頭）。請先執行 rb-implement 技能（含 Step 0 解析 rb-flow.yml 設定）。本次只負責以下交接檔（位於 <WorkspaceRoot>/<ProjectName>_Doc/待派工/），依序派工；待派工/ 裡其他檔案一律不碰：<HandoffList 逐行編號列出檔名>。依照步驟 B 更新看板並依序派發任務給實作 AI，全部完成後執行 rb-arch-update，最後另開獨立審核員 AI 執行 rb-code-review 產出 400 字審查包交人類裁決。"
 ```
 
 - **完成條件（Completion Criterion）**：新任務 Worktree (`<NewWorktreePath>`) 已基於本地 `<BaseBranch>` 建立完成，且回傳 JSON 的 `parentWorktreeId` 為空、`branch` 為 `refs/heads/<TaskBranch>`；`<HandoffList>` 列出的各「對應 Spec 路徑」已移入新 Worktree 的同一相對路徑（討論基地無殘留未提交的該批 Spec）；派工工頭 Session 已啟動，且 prompt 已明列 `<HandoffList>`。
@@ -92,7 +92,7 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
    ```bash
    orca orchestration worker-start --environment local --worktree current <WorkerAgentArgs> --task-title "<子單代號與標題>" --spec-file "<交接檔的對應 Spec 路徑>"
    ```
-   *(若使用 `--spec` 傳入補充指令，請明確要求實作 AI 載入並嚴格遵循 `rb-tdd` 技能：僅在約定 Seams 寫測試、遵守 3 次連續失敗熔斷機制、且不要修改 `doc/arch/` 藍圖)*
+   *(若使用 `--spec` 傳入補充指令，請明確要求實作 AI 載入並嚴格遵循 `rb-tdd` 技能：僅在約定 Seams 寫測試、遵守 3 次連續失敗熔斷機制、且不要修改藍圖（`<ArchDir>`）)*
 
 2. **⚠️ Orca 事件喚醒鐵律（Event-driven Wake Iron Rule）**：
    - 當工頭執行 `orca orchestration worker-start` 成功啟動實作 AI（或審核員 AI）後，**工頭必須立刻結束當前對話回合（End your turn）**！
@@ -128,13 +128,11 @@ orca agent launch --worktree "path:<NewWorktreePath>" <CoordinatorAgentArgs> --p
 
 ### Step B4：工頭統一執行架構藍圖同步（`rb-arch-update`）
 
-當所有子單（`-a`, `-b`...）皆實作完成並歸檔至 `待派工/結束/` 後，為了避免小模型在半成品階段反覆翻修藍圖，由**派工工頭親自執行一次 `rb-arch-update` 技能**：
+當所有子單（`-a`, `-b`...）皆實作完成並歸檔至 `待派工/結束/` 後，為了避免小模型在半成品階段反覆翻修藍圖，由**派工工頭親自執行 `rb-arch-update`**：
 
-1. 檢視整個任務分支相對於 `<BaseBranch>` 的所有變更（`git diff <BaseBranch>...HEAD`）。
-2. 若有新增、刪除或修改模組職責、公開介面、資料表或目錄結構，同步更新 `doc/arch/README.md`（或對應模組藍圖）並執行 Git Commit。
-3. 若無影響架構藍圖，明確記錄「經檢查無需更新 `doc/arch/` 藍圖」。
+1. 執行 `rb-arch-update`，依其輸出處理（已更新、無需更新或未啟用三者之一）。
 
-- **完成條件（Completion Criterion）**：工頭已執行完畢 `rb-arch-update`，`doc/arch/` 藍圖與當前程式碼架構完全一致，且工作區 `git status --porcelain` 為空。
+- **完成條件（Completion Criterion）**：`rb-arch-update` 已執行完畢，且工作區 `git status --porcelain` 為空。
 
 ---
 
