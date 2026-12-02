@@ -62,7 +62,7 @@ description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）�
    - **子單清單與相依順序（Blocked by）**：
      - `YYYY-MM-DD-<摘要>-a`：子單定位、預計修改範圍、**Testing Seam**、相依性（無，可立即開始）
      - `YYYY-MM-DD-<摘要>-b`：子單定位、預計修改範圍、**Testing Seam**、相依性（需等待 `-a` 完成）
-   - **是否需要同步產出 ADR（`doc/arch/adr/NNNN-<標題>.md`）**：若有重大且難逆轉的架構取捨則一併列出。
+   - **是否需要同步產出 ADR（`<ArchDir>adr/NNNN-<標題>.md`）**：若有重大且難逆轉的架構取捨則一併列出；`<ArchMaintain>` 為 `false` 時不列此項。
 
 - **完成條件（Completion Criterion）**：已向使用者展示「來源基準分支 + 分支類型 + 垂直子單清單（`-a`, `-b`...）+ 各單 Testing Seams + 相依順序」，並取得使用者明確同意。
 
@@ -113,8 +113,9 @@ description: 當需求草稿與邊界拷問皆已全數確認（0 待回答）�
 - [ ] 所有變更已在任務 Worktree 分支 Commit 乾淨（`git status --porcelain` 為空）
 ```
 
-### 3. 架構決策紀錄（選配）：`doc/arch/adr/NNNN-<決策標題>.md`
-- 若本次拷問中有拍板「重大且難逆轉的技術選型或架構取捨」，在 `doc/arch/adr/` 下建立編號遞增的 ADR 文件（包含 `Status`、`Context`、`Decision`、`Consequences`）。若屬一般功能開發則略過。
+### 3. 架構決策紀錄（選配）：`<ArchDir>adr/NNNN-<決策標題>.md`
+- 若本次拷問中有拍板「重大且難逆轉的技術選型或架構取捨」，在 `<ArchDir>adr/` 下建立編號遞增的 ADR 文件（包含 `Status`、`Context`、`Decision`、`Consequences`）。若屬一般功能開發則略過。
+- `<ArchMaintain>` 為 `false` 時略過，不寫 ADR。
 
 - **完成條件（Completion Criterion）**：所有子單的 `<SpecDir>` 規格檔與一對一對應的 `<WorkspaceRoot>/<ProjectName>_Doc/待派工/YYYY-MM-DD-<摘要>-*.md` 皆已寫入磁碟，且每份交接檔皆正確填寫 `對應 Spec 路徑`（相對於 repo 根目錄的完整路徑）、`來源基準分支 (Base Branch)`、`分支類型`、`任務重點與驗收條件` 與 `先後相依性`。
 

@@ -54,10 +54,10 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 2. **讀取四大審查基準文件**：
    - 本次任務的所有正式規格：交接檔列出的各「對應 Spec 路徑」
    - 專案鐵則：`<IronRules>`
-   - 架構藍圖：`doc/arch/README.md`
+   - 架構藍圖：讀 `<ArchDir>README.md`，再依索引讀相關模組藍圖；檔案不存在就略過，並在對話中提一句「本專案沒有藍圖索引，已直接檢視程式碼」。
    - **漸進式揭露壞味道基線（Context Pointer）**：讀取本技能同目錄下的 [`smells.md`](smells.md)，載入 **Fowler 12 項程式碼壞味道基線** 與兩大審核鐵律（1. 專案鐵則優先 `The repo overrides`；2. 壞味道屬於判斷建議 `Judgement call`）。
 
-- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取交接檔列出的各對應 Spec、`<IronRules>`、`doc/arch/README.md` 與同目錄的 [`smells.md`](smells.md)。
+- **完成條件（Completion Criterion）**：已執行 `git diff <BaseBranch>...HEAD` 與 `git log <BaseBranch>..HEAD --oneline` 取得完整變更內容，且已讀取交接檔列出的各對應 Spec、`<IronRules>`、`<ArchDir>README.md`（或已說明本專案沒有藍圖索引）與同目錄的 [`smells.md`](smells.md)。
 
 ---
 
@@ -72,8 +72,8 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 - **有無超出規格範圍（Scope Creep）**：是否夾帶了屬於 `Out of Scope` 或未經要求的額外功能變更？（若有，客觀標出檔案與行號供人類裁決）。
 
 ### 軸 2：專案鐵則與壞味道（Iron Rules & Smells Axis）
-核對 `<IronRules>`、`doc/arch/` 與 [`smells.md`](smells.md)：
-- **專案鐵則與藍圖同步**：是否違反專案鐵則（如硬編碼個人路徑、漏寫 Completion Criterion、未通過自動化測試）？`doc/arch/` 藍圖是否已與新結構同步？
+核對 `<IronRules>`、專案藍圖（`<ArchDir>`）與 [`smells.md`](smells.md)：
+- **專案鐵則與藍圖同步**：是否違反專案鐵則（如硬編碼個人路徑、漏寫 Completion Criterion、未通過自動化測試）？`<ArchMaintain>` 為 `true` 時檢查藍圖（`<ArchDir>`）是否已與新結構同步；為 `false` 時不檢查，並在審查包寫「本專案未啟用藍圖維護」。
 - **Fowler 12 項壞味道掃描**：依據 [`smells.md`](smells.md) 檢查本次新增/修改的程式碼是否存在明顯壞味道（如 `Duplicated Code`、`Feature Envy`、`Shotgun Surgery`、`Primitive Obsession`、`Speculative Generality` 等），並遵守「專案鐵則優先」與「判斷建議」原則。
 
 ### 軸 3：資安與致命風險（Security & Crash Axis）
@@ -103,7 +103,7 @@ description: 當所有子單實作與藍圖同步（rb-arch-update）完成後�
 - [一句話總結是否符合各對應 Spec、有無漏做或 Scope Creep，並標註對應的 Finding 編號如 #1]
 
 ### 2. 專案鐵則與壞味道（Iron Rules & Smells Axis）
-- [一句話總結鐵則與 doc/arch/ 同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]
+- [一句話總結鐵則與藍圖同步狀態；若有 Fowler 壞味道，簡述數量與 smells.md 對應名稱，無則寫「無顯著壞味道」]
 
 ### 3. 資安與致命風險（Security & Crash Axis）
 - [一句話總結有無機密外洩、未驗權限、Injection/XSS 或 Crash 風險，無則寫「無資安與崩潰風險」]

@@ -32,12 +32,12 @@ description: 當開發者提出新需求、新功能想法或需要整理架構�
    - 執行 `git worktree list`，取**第一行（Main Worktree / 主 Repo）**資料夾名稱作為 `<ProjectName>`（非 Git 專案則為 `_Global`）。
 2. **讀取前置背景文件**：
    - 讀取個人工作區規範：`<WorkspaceRoot>/<ProjectName>_Doc/README.md`
-   - 讀取專案架構藍圖：`doc/arch/README.md`（及相關子模組文件）
+   - 讀取專案架構藍圖：讀 `<ArchDir>README.md`，再依索引讀相關模組藍圖；檔案不存在就略過，並在對話中提一句「本專案沒有藍圖索引，已直接檢視程式碼」。
    - 讀取專案開發鐵則：`<IronRules>`
 3. **快速盤點現有程式碼結構**：
    - 針對使用者提及的功能範圍，以唯讀方式快速檢視相關模組與目錄，確保草稿方向符合現有架構事實。
 
-- **完成條件（Completion Criterion）**：已確認 `<ProjectName>` 並讀畢 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 與 `doc/arch/README.md`，掌握本次需求涉及的核心模組。
+- **完成條件（Completion Criterion）**：已確認 `<ProjectName>` 並讀畢 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`，且已讀取 `<ArchDir>README.md` 或已說明本專案沒有藍圖索引，掌握本次需求涉及的核心模組。
 
 ---
 

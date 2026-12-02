@@ -561,6 +561,45 @@ if ($promptHits.Count -gt 0) {
     $promptHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
 
+Write-Host "`n=== 11. Validate ArchDir readers, code-review switch and ADR switch ===" -ForegroundColor Cyan
+$rbReaderSkills = @("rb-draft", "rb-grill", "rb-tdd", "rb-code-review", "rb-to-spec")
+$rbReaderDocArchHits = @()
+foreach ($sk in $rbReaderSkills) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -match 'doc/arch') { $rbReaderDocArchHits += $sk }
+}
+$smellsBody = Get-ContentWithoutStep0 "skills/rb-code-review/smells.md"
+if ($smellsBody -match 'doc/arch') { $rbReaderDocArchHits += "skills/rb-code-review/smells.md" }
+Assert-True ($rbReaderDocArchHits.Count -eq 0) "rb-draft/rb-grill/rb-tdd/rb-code-review/rb-to-spec and smells.md mention no 'doc/arch' outside Step 0 (including frontmatter)"
+if ($rbReaderDocArchHits.Count -gt 0) {
+    Write-Host "   -> Hardcoded doc/arch in: $($rbReaderDocArchHits -join ', ')" -ForegroundColor Yellow
+}
+
+$rbKwNoArchIndex = [regex]::Unescape("\u672C\u5C08\u6848\u6C92\u6709\u85CD\u5716\u7D22\u5F15")
+$rbReaderPlaceholderMissing = @()
+foreach ($sk in @("rb-draft", "rb-grill", "rb-tdd", "rb-code-review")) {
+    $body = Get-ContentWithoutStep0 "skills/$sk/SKILL.md"
+    if ($body -notmatch [regex]::Escape('<ArchDir>')) { $rbReaderPlaceholderMissing += "$sk missing <ArchDir>" }
+    if ($body -notmatch [regex]::Escape($rbKwNoArchIndex)) { $rbReaderPlaceholderMissing += "$sk missing '$rbKwNoArchIndex'" }
+}
+Assert-True ($rbReaderPlaceholderMissing.Count -eq 0) "rb-draft/rb-grill/rb-tdd/rb-code-review use <ArchDir> and note '$rbKwNoArchIndex'"
+if ($rbReaderPlaceholderMissing.Count -gt 0) {
+    $rbReaderPlaceholderMissing | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
+
+$rbKwArchDisabledCodeReview = [regex]::Unescape("\u672C\u5C08\u6848\u672A\u555F\u7528\u85CD\u5716\u7DAD\u8B77")
+$rbCodeReviewBody = Get-ContentWithoutStep0 "skills/rb-code-review/SKILL.md"
+Assert-True (($rbCodeReviewBody -match [regex]::Escape('<ArchMaintain>')) -and ($rbCodeReviewBody -match [regex]::Escape($rbKwArchDisabledCodeReview))) "rb-code-review uses <ArchMaintain> and states '$rbKwArchDisabledCodeReview' when disabled"
+$rbKwSyncState = [regex]::Unescape("\u9435\u5247\u8207\u85CD\u5716\u540C\u6B65\u72C0\u614B")
+Assert-True ($rbCodeReviewBody -match [regex]::Escape($rbKwSyncState)) "rb-code-review review template uses '$rbKwSyncState' wording"
+
+$rbToSpecBodyForAdr = Get-ContentWithoutStep0 "skills/rb-to-spec/SKILL.md"
+$rbKwArchAdrPath = [regex]::Escape('<ArchDir>adr/')
+$rbKwSkipAdr = [regex]::Unescape("\u7565\u904E")
+$rbAdrOk = ($rbToSpecBodyForAdr -match $rbKwArchAdrPath) -and
+           ($rbToSpecBodyForAdr -match ('<ArchMaintain>[^\r\n]{0,80}' + [regex]::Escape($rbKwSkipAdr)))
+Assert-True $rbAdrOk "rb-to-spec writes ADRs under <ArchDir>adr/ and skips them when <ArchMaintain> is false"
+
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
     exit 1

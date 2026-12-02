@@ -1,6 +1,6 @@
 ---
 name: rb-tdd
-description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的「對應 Spec 路徑」）進行程式碼與測試開發時使用。吸收 Matt Pocock tdd 精神，強制僅在預先約定的公開介面（Testing Seams）撰寫測試、採用垂直紅綠燈切片（Vertical slices：Red -> Green -> Refactor）、嚴禁三大測試反模式（Implementation-coupled、Tautological、Horizontal slicing），並落實「單一子單連續 3 次測試失敗熔斷機制（Circuit Breaker）」。只負責寫程式與測試，不負責修改 doc/arch/ 藍圖。
+description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的「對應 Spec 路徑」）進行程式碼與測試開發時使用。吸收 Matt Pocock tdd 精神，強制僅在預先約定的公開介面（Testing Seams）撰寫測試、採用垂直紅綠燈切片（Vertical slices：Red -> Green -> Refactor）、嚴禁三大測試反模式（Implementation-coupled、Tautological、Horizontal slicing），並落實「單一子單連續 3 次測試失敗熔斷機制（Circuit Breaker）」。只負責寫程式與測試，不負責修改藍圖。
 ---
 
 <!-- rb-config:start -->
@@ -24,7 +24,7 @@ description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的�
 
 本技能吸收高品質測試驅動開發（Matt Pocock `tdd`）核心原則，專供**實作 AI（Worker）**在執行單一子單（交接檔記載的「對應 Spec 路徑」）時使用。
 
-- **角色邊界鐵律**：實作 AI **只負責依照被指派的子單 Spec 撰寫程式碼與自動化測試，嚴禁自行修改 `doc/arch/` 架構藍圖**（架構藍圖由派工工頭在所有子單完成後統一透過 `rb-arch-update` 更新）。
+- **角色邊界鐵律**：實作 AI **只負責依照被指派的子單 Spec 撰寫程式碼與自動化測試，嚴禁自行修改藍圖（`<ArchDir>`）**（架構藍圖由派工工頭在所有子單完成後統一透過 `rb-arch-update` 更新）。
 
 ---
 
@@ -33,14 +33,14 @@ description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的�
 在動手寫任何一行測試或產品程式碼前，必須先讀取以下三份文件：
 
 1. **專案鐵則**：`<IronRules>`（Step 0 解析出的鐵則路徑；掌握語言规范、命名慣例與專案自動化測試指令）。
-2. **架構藍圖**：`doc/arch/README.md`（掌握現有目錄結構與模組邊界，避免重複造輪子或放錯目錄）。
+2. **架構藍圖**：讀 `<ArchDir>README.md`，再依索引讀相關模組藍圖；檔案不存在就略過，並在對話中提一句「本專案沒有藍圖索引，已直接檢視程式碼」。（掌握現有目錄結構與模組邊界，避免重複造輪子或放錯目錄）。
 3. **本次被指派的子單規格**：`<對應 Spec 路徑>`（交接檔或工頭 prompt 指定的路徑，不得自行以 `specs/` 推導；確認 `Implementation Decisions`、`Testing Decisions` 中的 **Testing Seam** 與 `Out of Scope`）。
 
 ### 僅在預先約定的 Seams 寫測試（Test Only at Pre-agreed Seams）
 - **Testing Seam** 是指子單 Spec 中明確指定的**公開介面測試邊界**（例如：公開 CLI 指令、HTTP Endpoint、公開模組/Service 入口函式、或自動化驗證腳本）。
 - 所有自動化測試**只能透過這些預先約定的公開 Seams 驗證外部可觀測行為（Observable Behavior）**，讓內部結構保有自由重構的彈性。
 
-- **完成條件（Completion Criterion）**：已讀取 `<IronRules>`、`doc/arch/README.md` 與本次子單 Spec，並能明確指出本子單的預定 **Testing Seam**、自動化測試執行指令與 `Out of Scope` 邊界。
+- **完成條件（Completion Criterion）**：已讀取 `<IronRules>` 與本次子單 Spec，並已讀取 `<ArchDir>README.md` 或已說明本專案沒有藍圖索引，且能明確指出本子單的預定 **Testing Seam**、自動化測試執行指令與 `Out of Scope` 邊界。
 
 ---
 
@@ -92,7 +92,7 @@ description: 當實作 AI（Worker）被工頭派發子單（交接檔記載的�
 1. **執行專案自動化測試**：
    - 執行子單 Testing Seam 與 `<IronRules>` 規定的自動化測試指令（例如 `powershell -NoProfile -File ./tests/validate-skills.ps1`），確認 **0 失敗（Exit Code `0`）**。
 2. **檢查變更範圍（Scope Check）**：
-   - 執行 `git status` 與 `git diff`，確認沒有修改到 `Out of Scope` 的檔案，也沒有誤改 `doc/arch/` 藍圖。
+   - 執行 `git status` 與 `git diff`，確認沒有修改到 `Out of Scope` 的檔案，也沒有誤改藍圖（`<ArchDir>`）。
 3. **執行 Git Commit**：
    - 依據專案設定的 Commit 語言（預設為**繁體中文**，格式如 `feat: <繁體中文簡明描述> (-a)`、`fix: <繁體中文簡明描述>`），將本子單的程式碼與測試變更 Commit 至當前任務分支，並確認 `git status --porcelain` 為空（乾淨狀態）。
 4. **向工頭發送完成通知**：
