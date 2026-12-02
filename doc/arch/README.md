@@ -10,7 +10,7 @@
 
 1. **鐵則（Iron Rules）**：`.opencode/skills/rb-iron-rules/SKILL.md`
 2. **藍圖（Architecture）**：`doc/arch/README.md`（本文件）與 `doc/arch/adr/`
-3. **程式碼與技能定義（Code & Skills）**：`templates/`、`skills/rb-*/`
+3. **程式碼與技能定義（Code & Skills）**：`templates/`、`skills/rb-*/`、`hooks/`
 4. **正式規格（Specs）**：`specs/`
 5. **自動化驗證（Automated Verification）**：`tests/validate-skills.ps1`
 
@@ -32,15 +32,19 @@ redbean-flow/
 │       ├── README.md                      # 本專案架構藍圖與模組快查表
 │       └── adr/
 │           ├── 0001-全域設定繼承與專案覆蓋.md  # ADR：rb-flow.yml 全域設定繼承與專案覆蓋
-│           └── 0002-藍圖維護收斂與設定原則.md  # ADR：arch_maintain/arch_dir 開關、藍圖只由 rb-arch-update 寫入
+│           ├── 0002-藍圖維護收斂與設定原則.md  # ADR：arch_maintain/arch_dir 開關、藍圖只由 rb-arch-update 寫入
+│           └── 0003-專案規則以注入取代文字指示.md  # ADR：專案 README 由 hook／plugin 注入 context
+├── hooks/                                 # 專案 README 自動注入腳本 (由 rb-root-init 安裝，僅用 Node 內建模組)
+│   ├── project-readme.mjs                 # CLI + 可 import：依 git worktree list 第一行讀 <ProjectName>_Doc/README.md 產出注入文字 (Claude Code SessionStart hook)
+│   └── opencode-plugin.mjs                # opencode plugin 工廠：experimental.chat.system.transform 注入，mtime 變更才重讀
 ├── specs/                                 # 本 repo 自身的正式實作規格 (YYYY-MM-DD-<摘要>-a.md)；目標專案位置由 rb-flow.yml 的 spec_dir 決定
 ├── templates/                             # 供 rb-root-init / rb-project-init 複製的標準範本庫 (嚴禁硬編碼個人路徑)
 │   ├── _Global_Doc/                       # rb-root-init 建立 <WorkspaceRoot>/_Global_Doc 的範本 (全域設定 + 非 Git 工作區)
-│   │   ├── README.md                      # 通用 Orca 多代理口令 SOP (唯一一份；角色值見 rb-flow.yml)
+│   │   ├── README.md                      # 通用規範與「口令 → skill」對照表 (唯一一份；步驟細節在各 SKILL.md，角色值見 rb-flow.yml)
 │   │   ├── rb-flow.yml                    # 全域設定 (schema v1，包含全部鍵)
 │   │   └── 草稿/ 拷問/ 待派工/ 審核/ 備註紀錄/ (各含 結束/ 與 廢棄/)
 │   ├── _Project_Doc/                      # rb-project-init 建立 <WorkspaceRoot>/<ProjectName>_Doc 的範本
-│   │   ├── README.md                      # 只有「本專案補充」標題，通用 SOP 指回 _Global_Doc
+│   │   ├── README.md                      # 只有「本專案補充」標題，通用口令對照表指回 _Global_Doc
 │   │   ├── rb-flow.yml                    # 專案設定 (只有註解示範，只寫要覆蓋的鍵)
 │   │   └── 草稿/ 拷問/ 待派工/ 審核/ 備註紀錄/ (各含 結束/ 與 廢棄/)
 │   ├── project-AGENTS.md                  # 目標專案 AGENTS.md 範本
@@ -62,7 +66,8 @@ redbean-flow/
 │   ├── rb-merge/SKILL.md                  # [階段5] 先 pull --ff-only 同步遠端 Base，任務 Worktree merge Base 解衝突測試，再 --no-ff 合併
 │   └── rb-cleanup/SKILL.md                # [階段6] 安全防呆檢查、切回主 Repo 與移除 Worktree
 └── tests/
-    └── validate-skills.ps1                # PowerShell 自動化結構與技能契約驗證腳本
+    ├── validate-skills.ps1                # PowerShell 自動化結構與技能契約驗證腳本 (結尾呼叫 test-project-readme.ps1)
+    └── test-project-readme.ps1            # hooks/ 兩支腳本的 CLI 與 plugin 行為測試 (暫存假 WorkspaceRoot + git worktree)
 ```
 
 ---
@@ -74,7 +79,7 @@ redbean-flow/
 - **核心契約**：
   - 範本內嚴禁出現特定使用者的個人路徑（如 `C:\Users\abcd4`、`D:\orca\MyWorkspace`）。
   - 統一使用標準佔位符：`<WorkspaceRoot>`（個人工作站根目錄）、`<ProjectName>`（主 Repo 名稱）、`<MainRepoPath>`（主 Repo 路徑）、`<BaseBranch>`（來源基準分支）、`<TaskBranch>`（任務分支）、`<NewWorktreePath>` / `<TargetWorktreePath>`（任務 Worktree 路徑）；支柱範本（`project-AGENTS.md`、`arch-README.md`）的鐵則、規格與藍圖位置一律用 `<IronRules>`、`<SpecDir>`、`<ArchDir>`，由 `rb-project-init` 帶入合併後的設定值。
-  - 全域與專案範本分開：`_Global_Doc/` 放通用 SOP 與全鍵設定，`_Project_Doc/` 只放骨架與差異設定；不再有整份複製的 `_模板_Doc`。
+  - 全域與專案範本分開：`_Global_Doc/` 放通用規範、口令對照表與全鍵設定（口令的步驟細節只寫在對應 `SKILL.md`，不在 README 重複），`_Project_Doc/` 只放骨架與差異設定；不再有整份複製的 `_模板_Doc`。
 
 ### 2. 設定契約（`rb-flow.yml`，schema v1；決策見 `doc/arch/adr/0001-全域設定繼承與專案覆蓋.md`）
 - **位置**：全域 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`（全部鍵）；專案 `<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（只寫要覆蓋的鍵）。
@@ -97,6 +102,7 @@ redbean-flow/
   - **只寫差異**：`rb-project-init` 先問「全部跟全域，還是逐項設定」，只把和全域不同的值寫進專案 `rb-flow.yml`（`vcs_mode` 一律寫入）；`iron_rules`／`spec_dir` 被覆蓋時不建對應支柱，改檢查目標存在。
   - **v1 → v2 遷移**：偵測到 README 含角色表卻無 `rb-flow.yml` 的舊工作區時，讀舊值、只寫差異（註解 `# v1 遷移`），展示 Diff 取得同意後才改寫 README。
   - **藍圖支柱依開關建立**：`arch_maintain: true` 時建立 `<ArchDir>README.md` 與 `<ArchDir>adr/.gitkeep`；`false` 時不建任何藍圖檔，並把 `AGENTS.md` 的藍圖項改寫為「本專案未由 redbean-flow 維護藍圖」。
+  - **專案 README 自動載入（決策見 `doc/arch/adr/0003-專案規則以注入取代文字指示.md`）**：`rb-root-init` 冪等安裝 Claude Code `SessionStart` hook（`node hooks/project-readme.mjs --workspace-root <WorkspaceRoot>`）與 opencode 薄殼 plugin `~/.config/opencode/plugins/rb-project-readme.js`，並檢查 opencode 掛點 `experimental.chat.system.transform` 是否仍存在；全域引導區塊與 `rb-draft` 改為「context 已有 README 就不重讀，沒有才手動讀」。
   - **雙模式版控支援**：模式 A 納入 Git 版控；模式 B 依實際 `<SpecDir>`、`<ArchDir>`（僅開關為 true 時）等值寫入 `.git/info/exclude` 達成跨 Worktree 本地隱身。
 
 ### 4. 全流程 12 支核心開發技能（`skills/rb-*/`）
@@ -107,6 +113,10 @@ redbean-flow/
   - **藍圖讀寫分工**：只有 `rb-arch-update` 可修改藍圖內容與索引（`arch_maintain: false` 時輸出略過聲明；索引不存在時停止並請使用者執行 `rb-project-init`）；`rb-implement` B4、`rb-quick` 守門員 3 只呼叫它。讀取端（`rb-draft`、`rb-grill`、`rb-tdd`、`rb-code-review`）不看開關，`<ArchDir>README.md` 存在就讀、不存在就略過並提一句；`rb-code-review` 只在開關為 true 時檢查藍圖同步；`rb-to-spec` 只在開關為 true 時提案並寫 ADR 至 `<ArchDir>adr/`。
   - `rb-implement` 強制遵守 **Orca 事件喚醒鐵律**（啟動 Worker 後立刻結束回合，禁止輪詢/sleep）與 **3 次 / 2 次失敗熔斷機制**。
 
-### 5. 自動化驗證模組（`tests/validate-skills.ps1`）
-- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、12 支技能 YAML frontmatter、步驟完成條件（Completion Criterion）、`smells.md` 基線、無硬編碼路徑契約，以及 `rb-flow.yml` 鍵、12 支 Step 0 區塊逐字一致、Step 0 區塊外不再寫死鐵則／規格路徑，以及所有 `skills/*/SKILL.md` 與 `smells.md` 在 Step 0 區塊外不得出現 `doc/arch`。
+### 5. 專案 README 注入腳本（`hooks/`）
+- **職責**：開 Session 時把 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 注入 context，取代只靠文字指示「先讀 README」。
+- **核心契約**：`<ProjectName>` 一律取 `git worktree list` 第一行（主 worktree 與 Orca worktree 結果相同）；不在 Git 內或沒有 `_Doc/README.md` 時不輸出；README 超過 200 行附警告；任何錯誤一律吞掉、不阻擋 Session；不引入 npm 依賴。
+
+### 6. 自動化驗證模組（`tests/validate-skills.ps1`）
+- **職責**：在零外部相依的 PowerShell 環境下，驗證檔案結構、12 支技能 YAML frontmatter、步驟完成條件（Completion Criterion）、`smells.md` 基線、無硬編碼路徑契約，以及 `rb-flow.yml` 鍵、12 支 Step 0 區塊逐字一致、Step 0 區塊外不再寫死鐵則／規格路徑，以及所有 `skills/*/SKILL.md` 與 `smells.md` 在 Step 0 區塊外不得出現 `doc/arch`；範本 README 口令對照表完整且不含 SOP 步驟、`hooks/` 安裝說明存在，並於結尾呼叫 `tests/test-project-readme.ps1`（失敗計入總結果）。
 - **執行方式**：`powershell -NoProfile -File ./tests/validate-skills.ps1`（退出碼 `0` 代表全綠通過）。
