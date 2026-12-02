@@ -110,7 +110,7 @@ if ($null -ne $globalFlow) {
 foreach ($pillarTpl in @("templates/project-AGENTS.md", "templates/arch-README.md")) {
     $pillarContent = Test-FileNonEmpty -RelativePath $pillarTpl
     if ($null -ne $pillarContent) {
-        Assert-True (($pillarContent -match [regex]::Escape('<IronRules>')) -and ($pillarContent -match [regex]::Escape('<SpecDir>')) -and ($pillarContent -notmatch [regex]::Escape('.opencode/skills/rb-iron-rules'))) "$pillarTpl uses <IronRules>/<SpecDir> placeholders instead of hardcoded default paths"
+        Assert-True (($pillarContent -match [regex]::Escape('<IronRules>')) -and ($pillarContent -match [regex]::Escape('<SpecDir>')) -and ($pillarContent -match [regex]::Escape('<ArchDir>')) -and ($pillarContent -notmatch [regex]::Escape('.opencode/skills/rb-iron-rules'))) "$pillarTpl uses <IronRules>/<SpecDir>/<ArchDir> placeholders instead of hardcoded default paths"
     }
 }
 Test-FileNonEmpty -RelativePath "templates/rb-iron-rules-SKILL.md" | Out-Null
@@ -599,6 +599,35 @@ $rbKwSkipAdr = [regex]::Unescape("\u7565\u904E")
 $rbAdrOk = ($rbToSpecBodyForAdr -match $rbKwArchAdrPath) -and
            ($rbToSpecBodyForAdr -match ('<ArchMaintain>[^\r\n]{0,80}' + [regex]::Escape($rbKwSkipAdr)))
 Assert-True $rbAdrOk "rb-to-spec writes ADRs under <ArchDir>adr/ and skips them when <ArchMaintain> is false"
+
+Write-Host "`n=== 12. Validate rb-project-init arch switch and global doc/arch scan ===" -ForegroundColor Cyan
+$projInitArchBody = Get-ContentWithoutStep0 'skills/rb-project-init/SKILL.md'
+$kwNoBlueprintFiles = [regex]::Unescape("\u4E0D\u5EFA\u7ACB\u4EFB\u4F55\u85CD\u5716")
+$projInitArchOk = ($projInitArchBody -match 'arch_maintain') -and
+                  ($projInitArchBody -match 'arch_dir') -and
+                  ($projInitArchBody -match [regex]::Escape('<ArchMaintain>')) -and
+                  ($projInitArchBody -match [regex]::Escape('/<ArchDir>')) -and
+                  ($projInitArchBody -match [regex]::Escape($kwNoBlueprintFiles))
+Assert-True $projInitArchOk "skills/rb-project-init/SKILL.md asks arch_maintain/arch_dir, uses <ArchMaintain>/<ArchDir>, the /<ArchDir> exclude and '$kwNoBlueprintFiles' when disabled"
+Assert-True ($projInitArchBody -notmatch [regex]::Escape('/doc/arch/')) "skills/rb-project-init/SKILL.md no longer hardcodes the '/doc/arch/' exclude rule"
+
+$projectAgentsContent = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes((Join-Path $repoRoot 'templates/project-AGENTS.md')))
+Assert-True (($projectAgentsContent -match [regex]::Escape('<ArchDir>')) -and ($projectAgentsContent -notmatch 'doc/arch')) "templates/project-AGENTS.md uses <ArchDir> and no longer hardcodes doc/arch"
+
+$rbGlobalDocArchHits = @()
+foreach ($skDir in Get-ChildItem -LiteralPath (Join-Path $repoRoot 'skills') -Directory) {
+    $skRel = "skills/$($skDir.Name)/SKILL.md"
+    if (Test-Path -LiteralPath (Join-Path $repoRoot $skRel) -PathType Leaf) {
+        $body = Get-ContentWithoutStep0 $skRel
+        if ($body -match 'doc/arch') { $rbGlobalDocArchHits += $skRel }
+    }
+}
+$smellsGlobalBody = Get-ContentWithoutStep0 'skills/rb-code-review/smells.md'
+if ($smellsGlobalBody -match 'doc/arch') { $rbGlobalDocArchHits += 'skills/rb-code-review/smells.md' }
+Assert-True ($rbGlobalDocArchHits.Count -eq 0) "No 'doc/arch' appears in any skills/*/SKILL.md or smells.md outside the Step 0 config block (including frontmatter)"
+if ($rbGlobalDocArchHits.Count -gt 0) {
+    $rbGlobalDocArchHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
+}
 
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
