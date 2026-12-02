@@ -89,7 +89,24 @@ $projectReadme = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/README.
 $projectFlow = Test-FileNonEmpty -RelativePath "templates/_Project_Doc/rb-flow.yml"
 
 if ($null -ne $globalReadme) {
-    Assert-True ($globalReadme -match 'rb-implement' -and $globalReadme -match 'rb-merge' -and $globalReadme -match 'rb-cleanup' -and $globalReadme -match '--no-ff' -and $globalReadme -match 'orca worktree rm' -and $globalReadme -match '--no-parent' -and $globalReadme -match [regex]::Escape('<HandoffList>')) "templates/_Global_Doc/README.md SOP reflects latest rb-implement (--no-parent, <HandoffList>), rb-merge (--no-ff), and rb-cleanup (orca worktree rm)"
+    $commandSkillPairs = [ordered]@{
+        ([regex]::Unescape("\u8349\u7A3F\u78BA\u8A8D\uFF0C\u9032\u5165\u62F7\u554F")) = 'rb-grill'
+        ([regex]::Unescape("\u8349\u7A3F\u78BA\u8A8D\uFF0C\u8D70\u5FEB\u901F\u901A\u9053")) = 'rb-quick'
+        ([regex]::Unescape("\u6D3E\u5DE5")) = 'rb-implement'
+        ([regex]::Unescape("\u5408\u4F75\u56DE\u4E3B\u5206\u652F")) = 'rb-merge'
+        ([regex]::Unescape("\u6536\u6389\u5DE5\u4F5C\u5340")) = 'rb-cleanup'
+    }
+    $missingCommandPairs = @()
+    foreach ($cmd in $commandSkillPairs.Keys) {
+        $skill = $commandSkillPairs[$cmd]
+        $rowPattern = [regex]::Escape($cmd) + '[^\r\n]*' + [regex]::Escape($skill)
+        if ($globalReadme -notmatch $rowPattern) { $missingCommandPairs += "$cmd -> $skill" }
+    }
+    Assert-True ($missingCommandPairs.Count -eq 0) "templates/_Global_Doc/README.md command table maps all 5 commands to their skills (rb-grill, rb-quick, rb-implement, rb-merge, rb-cleanup)"
+    if ($missingCommandPairs.Count -gt 0) {
+        Write-Host "   -> Missing pairs: $($missingCommandPairs -join ', ')" -ForegroundColor Yellow
+    }
+    Assert-True (($globalReadme -notmatch [regex]::Escape('orca worktree create')) -and ($globalReadme -notmatch [regex]::Escape('orca agent launch'))) "templates/_Global_Doc/README.md no longer contains the full SOP commands (orca worktree create / orca agent launch)"
     Assert-True (($globalReadme -notmatch 'add specs/') -and ($globalReadme -notmatch '--spec-file "specs/') -and ($globalReadme -notmatch '請先讀取 <WorkspaceRoot>/<ProjectName>_Doc/README\.md')) "templates/_Global_Doc/README.md SOP locates specs via handoff 'Spec path' (no 'add specs/', no hardcoded --spec-file specs/, coordinator prompt runs rb-implement Step 0)"
 }
 
@@ -208,6 +225,11 @@ if ($null -ne $grillContent) {
     Assert-True $hasAllIcons "skills/rb-grill/SKILL.md includes all 4 outline status icons ($iconQuestion, $iconCheck, $iconFollowup, $iconSkip)"
     Assert-True ($grillContent -match 'Round 1' -and $grillContent -match 'Round 2') "skills/rb-grill/SKILL.md covers multi-round batch grilling (Round 1 / Round 2)"
     Assert-True ($grillContent -match 'rb-draft') "skills/rb-grill/SKILL.md includes fallback mechanism to rb-draft"
+    $kwDraftReview = [regex]::Unescape("\u8349\u7A3F")
+    $kwAskFirst = [regex]::Unescape("\u5148\u8A62\u554F")
+    $grillFrontmatter = ''
+    if ($grillContent -match '(?s)\A---\r?\n(.*?)\r?\n---') { $grillFrontmatter = $Matches[1] }
+    Assert-True ($grillFrontmatter -match [regex]::Escape($kwDraftReview) -and $grillFrontmatter -match [regex]::Escape($kwAskFirst)) "skills/rb-grill/SKILL.md description asks first ($kwAskFirst) when a $kwDraftReview file is @-mentioned for review"
 }
 
 # 來源基準分支 (\u4F86\u6E90\u57FA\u6E96\u5206\u652F), 待派工 (\u5F85\u6D3E\u5DE5), 結束 (\u7D50\u675F)
@@ -548,7 +570,7 @@ if ($rbMaintainDescHits.Count -gt 0) {
 
 $kwCoordinatorPrompt = [regex]::Unescape("\u5168\u90E8\u5B8C\u6210\u5F8C\u57F7\u884C rb-arch-update")
 $kwForbiddenPrompt = [regex]::Unescape("\u66F4\u65B0 doc/arch/ \u85CD\u5716")
-$promptFiles = @("skills/rb-implement/SKILL.md", "README.md", "templates/_Global_Doc/README.md")
+$promptFiles = @("skills/rb-implement/SKILL.md", "README.md")
 $promptHits = @()
 foreach ($pf in $promptFiles) {
     $full = Join-Path $repoRoot $pf
@@ -628,6 +650,25 @@ Assert-True ($rbGlobalDocArchHits.Count -eq 0) "No 'doc/arch' appears in any ski
 if ($rbGlobalDocArchHits.Count -gt 0) {
     $rbGlobalDocArchHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
+
+Write-Host "`n=== 13. Validate Project README Auto-Injection (hook / plugin) ===" -ForegroundColor Cyan
+$readmeTestScript = Join-Path $repoRoot "tests/test-project-readme.ps1"
+$readmeTestExists = Test-Path -LiteralPath $readmeTestScript -PathType Leaf
+Assert-True $readmeTestExists "tests/test-project-readme.ps1 exists"
+if ($readmeTestExists) {
+    & powershell -NoProfile -File $readmeTestScript
+    Assert-True ($LASTEXITCODE -eq 0) "tests/test-project-readme.ps1 passes (exit code 0)"
+}
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot 'hooks/project-readme.mjs') -PathType Leaf) "hooks/project-readme.mjs exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot 'hooks/opencode-plugin.mjs') -PathType Leaf) "hooks/opencode-plugin.mjs exists"
+
+$rootInitHookBody = Get-ContentWithoutStep0 'skills/rb-root-init/SKILL.md'
+Assert-True ($rootInitHookBody -match 'SessionStart') "skills/rb-root-init/SKILL.md documents Claude Code SessionStart hook installation"
+Assert-True ($rootInitHookBody -match [regex]::Escape('rb-project-readme.js')) "skills/rb-root-init/SKILL.md documents opencode rb-project-readme.js plugin installation"
+
+$kwNoReread = [regex]::Unescape("\u4E0D\u91CD\u8B80")
+$draftHookBody = Get-ContentWithoutStep0 'skills/rb-draft/SKILL.md'
+Assert-True (($draftHookBody -match 'context') -and ($draftHookBody -match [regex]::Escape($kwNoReread))) "skills/rb-draft/SKILL.md only reads _Doc/README.md when context lacks it (context ... $kwNoReread)"
 
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red

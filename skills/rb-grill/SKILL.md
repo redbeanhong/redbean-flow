@@ -1,6 +1,6 @@
 ---
 name: rb-grill
-description: 當需求草稿已確認、進入標準開發通道階段 2 時使用。以實際程式碼為唯一事實準則（Single Source of Truth），在 <WorkspaceRoot>/<ProjectName>_Doc/拷問/YYYY-MM-DD-<摘要>.md 進行批次多輪邊界拷問（Round 1, Round 2...），於題號 Q1. 前方放置大綱狀態燈號（❓、✅、🔄、⏭️），並為每題附上 AI 查證程式碼後的推薦方案。
+description: 當需求草稿已確認、進入標準開發通道階段 2 時使用。以實際程式碼為唯一事實準則（Single Source of Truth），在 <WorkspaceRoot>/<ProjectName>_Doc/拷問/YYYY-MM-DD-<摘要>.md 進行批次多輪邊界拷問（Round 1, Round 2...），於題號 Q1. 前方放置大綱狀態燈號（❓、✅、🔄、⏭️），並為每題附上 AI 查證程式碼後的推薦方案。使用者 @ 了 `草稿/` 底下的檔案並要求檢視、討論或找問題時，先詢問是否進入拷問，不自動建立拷問檔；只是修改字句或排版時不詢問。
 ---
 
 <!-- rb-config:start -->
