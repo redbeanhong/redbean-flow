@@ -109,9 +109,9 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 
 1. **Claude Code（SessionStart hook）**：
    - 讀取 `~/.claude/settings.json`（不存在就建立 `{}`）。
-   - 在 `hooks.SessionStart` 陣列新增一筆：
+   - 在 `hooks.SessionStart` 陣列新增一筆（Claude Code 規定每筆外層要包 `{"hooks":[...]}`，直接放 `{"type":"command",...}` 不會被執行）：
      ```json
-     {"type":"command","command":"node \"<RedbeanFlowRepoPath>\\hooks\\project-readme.mjs\" --workspace-root \"<WorkspaceRoot>\""}
+     {"hooks":[{"type":"command","command":"node \"<RedbeanFlowRepoPath>/hooks/project-readme.mjs\" --workspace-root \"<WorkspaceRoot>\"","timeout":10}]}
      ```
    - 掃描既有 `SessionStart` 項目，若已有指令指向同一支 `hooks/project-readme.mjs` 就跳過，不重複新增；其他既有 hook（例如 Orca 的）保留不動。
 2. **opencode（plugin 薄殼）**：
@@ -121,6 +121,7 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
      export default createProjectReadmePlugin({ workspaceRoot: "<WorkspaceRoot>" });
      ```
    - 目的目錄不存在時先建立；檔案內容相同就跳過。
+   - **路徑一律寫正斜線**（例：`D:/Workspace`）：上面兩處的 `<RedbeanFlowRepoPath>`、`<WorkspaceRoot>` 都在 JSON／JS 字串裡，寫反斜線會被當成跳脫字元吃掉（`D:\Workspace` 會變成 `D:Workspace`）。
 3. **掛點自我檢查**：
    - 檢查 `~/.config/opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` 是否仍含 `experimental.chat.system.transform`。
    - 找不到時提醒使用者「opencode 升版後掛點可能改名，plugin 目前不會注入」，但不中斷流程。
