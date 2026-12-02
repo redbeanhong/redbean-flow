@@ -17,6 +17,8 @@ version_from_base: "^rel/([^/]+)/"              # 從 BaseBranch 擷取版本段
 vcs_mode: A                     # A（團隊共享）| B（.git/info/exclude 本地隱身）；只在專案設定有意義
 iron_rules: .opencode/skills/rb-iron-rules/SKILL.md   # 相對於專案 repo 根目錄
 spec_dir: specs/                # 正式規格根目錄，相對於專案 repo 根目錄
+arch_maintain: true             # 是否由 rb 流程建立並維護藍圖；false = rb 只讀不寫（不建、不更新、不寫 ADR）
+arch_dir: doc/arch/             # 藍圖目錄，相對於專案 repo 根目錄、以 / 結尾；索引固定 <arch_dir>/README.md，ADR 固定 <arch_dir>/adr/
 
 skills:
   # 每支技能一行；mode 合法值只有 default、extend；use 只能是單一路徑：`<ProjectName>_Doc/` 開頭相對於 <WorkspaceRoot>（個人規則，不進共用 repo）、絕對路徑照用、其他相對於專案 repo 根目錄

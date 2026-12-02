@@ -103,7 +103,7 @@ flowchart TD
 | **待派工交接 (Handoff)** | 對應 Spec 路徑、來源基準分支 (Base Branch)、相依性 | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/待派工/` | `YYYY-MM-DD-<摘要>-a.md` |
 | **總審審查報告 (Review)** | 獨立審核員雙層報告（上半部 400 字三軸摘要 + 下半部詳細問題清單，合併時歸檔至 `審核/結束/`） | **個人工作區** `<WorkspaceRoot>/<ProjectName>_Doc/審核/` | `YYYY-MM-DD-<摘要>-review.md` |
 | **1. 鐵則 (Iron Rules)** | **【怎麼寫】** 開發規範、命名、自動化測試指令 | **團隊 Repo** `.opencode/skills/rb-iron-rules/SKILL.md`（預設值，可由 `rb-flow.yml` 的 `iron_rules` 覆蓋） | `SKILL.md` |
-| **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/` 與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
+| **2. 藍圖 (Architecture)** | **【目前怎樣】** 模組功能快查表、架構用法、ADR | **團隊 Repo** `doc/arch/`（預設值，可由 `rb-flow.yml` 的 `arch_dir` 覆蓋；`arch_maintain: false` 時 rb 不建立、不維護）與 `doc/arch/adr/` | `README.md` / `<模組>.md` |
 | **3. 程式碼 (Code)** | **【實際是怎樣】** 唯一事實準則 (Single Source of Truth) | **團隊 Repo** 專案程式碼目錄 | 依專案語言規範 |
 | **4. 正式規格 (Spec)** | **【這次要完成什麼】** 問題、User Stories、實作與 Testing Seams | **團隊 Repo** `specs/`（預設值，可由 `rb-flow.yml` 的 `spec_dir` 覆蓋） | `YYYY-MM-DD-<摘要>-a.md` |
 
@@ -134,6 +134,7 @@ flowchart TD
   - `branch_pattern` / `version_from_base`：`rb-implement` 組派工分支名稱的格式（預設 `<Type>/<Version>/<TaskName>`）與從 BaseBranch 擷取版本段的 regex（預設 `^rel/([^/]+)/`）；BaseBranch 是 `default_base_branch` 時不帶版本段。
   - `vcs_mode`：`A`（團隊共享）或 `B`（`.git/info/exclude` 本地隱身），一律寫在專案設定。
   - `iron_rules` / `spec_dir`：鐵則與正式規格的位置，相對於專案 repo 根目錄。
+  - `arch_maintain` / `arch_dir`：是否由 rb 建立並維護藍圖（預設 `true`）與藍圖目錄（預設 `doc/arch/`，相對於專案 repo 根目錄、以 `/` 結尾）；索引固定 `<arch_dir>/README.md`、ADR 固定 `<arch_dir>/adr/`；`arch_maintain: false` 時 rb 只讀不寫（不建立、不更新、不寫 ADR）。
 - **`skills.*` 的 `default` 與 `extend`**：
   - `mode: default`：照技能原文執行。
   - `mode: extend`：用 `use:` 指向單一規則檔（預設相對於專案 repo 根目錄；以 `<ProjectName>_Doc/` 開頭時相對於 `<WorkspaceRoot>`，給不進共用 repo 的個人規則用；也可寫絕對路徑），該檔**只能加規則，不能改技能步驟、產出物與檔案位置**；規則衝突以該檔為準。

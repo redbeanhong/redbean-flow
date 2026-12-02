@@ -15,6 +15,8 @@
 # vcs_mode: A                    # 團隊共享模式
 # iron_rules: .opencode/skills/rb-iron-rules/SKILL.md
 # spec_dir: specs/               # 規格放在 repo 根目錄的 specs/
+# arch_maintain: false           # 本專案藍圖由團隊另行維護，rb 只讀不寫
+# arch_dir: docs/architecture/   # 本專案藍圖放在 docs/architecture/
 # skills:
 #   # 以專案自己的 TDD 規則檔擴充原版骨架（只能加規則，不能改步驟與產出物）
 #   rb-tdd: { mode: extend, use: .opencode/skills/rb-tdd/SKILL.md }

@@ -12,7 +12,7 @@
 - 專案設定檔：`<WorkspaceRoot>/<ProjectName>_Doc/rb-flow.yml`（只寫要覆蓋的鍵）。
 - 合併順序：**專案 > 全域 > 內建預設**；`roles`、`skills` 以子鍵為單位覆蓋。
 - 四大角色（架構師 Architect、派工工頭 Coordinator、實作工程師 Worker、獨立審核員 Reviewer）的 Orca 調度參數（`--agent`、`--model`）一律**見 `rb-flow.yml` 的 `roles`**，本文件不再嵌入實際模型值。
-- 其餘設定（`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`skills`）的說明與預設值也以 `rb-flow.yml` 為準。
+- 其餘設定（`git_naming_language`、`default_base_branch`、`vcs_mode`、`iron_rules`、`spec_dir`、`arch_maintain`、`arch_dir`、`skills`）的說明與預設值也以 `rb-flow.yml` 為準。
 
 ---
 

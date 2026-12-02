@@ -69,9 +69,12 @@ if ($null -ne $versionContent) {
 }
 if ($null -ne $readmeContent) {
     Assert-True ($readmeContent -match 'Quick Start' -and $readmeContent -match 'Orca >=') "README.md includes Quick Start section and Orca version compatibility"
+    Assert-True (($readmeContent -match 'arch_maintain') -and ($readmeContent -match 'arch_dir')) "README.md documents arch_maintain and arch_dir"
 }
 Test-FileNonEmpty -RelativePath "doc/arch/README.md" | Out-Null
 Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot "doc/arch/adr/.gitkeep") -PathType Leaf) "doc/arch/adr/.gitkeep exists"
+$adr0002Path = "doc/arch/adr/0002-" + [regex]::Unescape("\u85CD\u5716\u7DAD\u8B77\u6536\u6582\u8207\u8A2D\u5B9A\u539F\u5247") + ".md"
+Test-FileNonEmpty -RelativePath $adr0002Path | Out-Null
 Test-SkillYamlAndCompletion -RelativePath ".opencode/skills/rb-iron-rules/SKILL.md" | Out-Null
 
 Write-Host "`n=== 2. Validate templates/ Structure and No Hardcoded Personal Paths ===" -ForegroundColor Cyan
@@ -91,14 +94,14 @@ if ($null -ne $globalReadme) {
 }
 
 if ($null -ne $globalFlow) {
-    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'branch_pattern:', 'version_from_base:', 'iron_rules:', 'spec_dir:', 'skills:')
+    $requiredKeys = @('roles:', 'coordinator:', 'worker:', 'reviewer:', 'git_naming_language:', 'default_base_branch:', 'branch_pattern:', 'version_from_base:', 'iron_rules:', 'spec_dir:', 'arch_maintain:', 'arch_dir:', 'skills:')
     $missingKeys = @()
     foreach ($key in $requiredKeys) {
         if ($globalFlow -notmatch ('(?m)' + [regex]::Escape($key))) {
             $missingKeys += $key
         }
     }
-    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, branch_pattern, version_from_base, iron_rules, spec_dir, skills)"
+    Assert-True ($missingKeys.Count -eq 0) "templates/_Global_Doc/rb-flow.yml contains all required keys (roles, coordinator, worker, reviewer, git_naming_language, default_base_branch, branch_pattern, version_from_base, iron_rules, spec_dir, arch_maintain, arch_dir, skills)"
     if ($missingKeys.Count -gt 0) {
         Write-Host "   -> Missing keys: $($missingKeys -join ', ')" -ForegroundColor Yellow
     }
@@ -401,6 +404,11 @@ if ($null -ne $rbBaseline) {
                      ($rbBaseline -match '_Global_Doc') -and
                      ($rbBaseline -match [regex]::Escape($rbKwStop))
     Assert-True $rbHasKeywords "Step 0 block mentions rb-flow.yml, default, extend, _Global_Doc and stop-handling keyword"
+    Assert-True (($rbBaseline -match [regex]::Escape('<ArchMaintain>')) -and ($rbBaseline -match [regex]::Escape('<ArchDir>'))) "Step 0 block resolves <ArchMaintain> and <ArchDir>"
+    $rbKwFillIn = [regex]::Unescape("\u88DC\u9F4A")
+    $rbKwTrailingSlash = [regex]::Unescape('\u4EE5 `/` \u7D50\u5C3E')
+    $rbArchRuleOk = ($rbBaseline -match ('rb-root-init[^\r\n]{0,10}' + [regex]::Escape($rbKwFillIn))) -and ($rbBaseline -match [regex]::Escape($rbKwTrailingSlash))
+    Assert-True $rbArchRuleOk "Step 0 block includes arch_maintain/arch_dir validation rules (rb-root-init fill-in and trailing slash)"
     Assert-True (($rbBaseline -match [regex]::Escape('<ProjectName>_Doc/')) -and ($rbBaseline -match [regex]::Escape('<WorkspaceRoot>'))) "Step 0 block resolves use: paths starting with <ProjectName>_Doc/ against <WorkspaceRoot> (personal rules outside the shared repo)"
 }
 
