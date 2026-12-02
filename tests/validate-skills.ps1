@@ -629,6 +629,25 @@ if ($rbGlobalDocArchHits.Count -gt 0) {
     $rbGlobalDocArchHits | ForEach-Object { Write-Host "   -> $_" -ForegroundColor Yellow }
 }
 
+Write-Host "`n=== 13. Validate Project README Auto-Injection (hook / plugin) ===" -ForegroundColor Cyan
+$readmeTestScript = Join-Path $repoRoot "tests/test-project-readme.ps1"
+$readmeTestExists = Test-Path -LiteralPath $readmeTestScript -PathType Leaf
+Assert-True $readmeTestExists "tests/test-project-readme.ps1 exists"
+if ($readmeTestExists) {
+    & powershell -NoProfile -File $readmeTestScript
+    Assert-True ($LASTEXITCODE -eq 0) "tests/test-project-readme.ps1 passes (exit code 0)"
+}
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot 'hooks/project-readme.mjs') -PathType Leaf) "hooks/project-readme.mjs exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $repoRoot 'hooks/opencode-plugin.mjs') -PathType Leaf) "hooks/opencode-plugin.mjs exists"
+
+$rootInitHookBody = Get-ContentWithoutStep0 'skills/rb-root-init/SKILL.md'
+Assert-True ($rootInitHookBody -match 'SessionStart') "skills/rb-root-init/SKILL.md documents Claude Code SessionStart hook installation"
+Assert-True ($rootInitHookBody -match [regex]::Escape('rb-project-readme.js')) "skills/rb-root-init/SKILL.md documents opencode rb-project-readme.js plugin installation"
+
+$kwNoReread = [regex]::Unescape("\u4E0D\u91CD\u8B80")
+$draftHookBody = Get-ContentWithoutStep0 'skills/rb-draft/SKILL.md'
+Assert-True (($draftHookBody -match 'context') -and ($draftHookBody -match [regex]::Escape($kwNoReread))) "skills/rb-draft/SKILL.md only reads _Doc/README.md when context lacks it (context ... $kwNoReread)"
+
 if ($failed -gt 0) {
     Write-Host "`n[RESULT] Validation FAILED with $failed error(s)." -ForegroundColor Red
     exit 1

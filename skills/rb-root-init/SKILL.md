@@ -103,11 +103,38 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
 
 ---
 
-## Step 4：冪等更新全域 `AGENTS.md` / `CLAUDE.md`
+## Step 4：冪等安裝專案 README 自動載入（Claude Code hook / opencode plugin）
+
+為了讓每個新 Session 自動載入 `<WorkspaceRoot>/<ProjectName>_Doc/README.md`，安裝共用腳本 `<RedbeanFlowRepoPath>/hooks/project-readme.mjs`（CLI／Claude Code hook）與 `<RedbeanFlowRepoPath>/hooks/opencode-plugin.mjs`（opencode plugin）。本步驟需冪等：修改既有設定檔前先展示 Diff 並取得使用者同意，其他既有設定一律保留不動。
+
+1. **Claude Code（SessionStart hook）**：
+   - 讀取 `~/.claude/settings.json`（不存在就建立 `{}`）。
+   - 在 `hooks.SessionStart` 陣列新增一筆：
+     ```json
+     {"type":"command","command":"node \"<RedbeanFlowRepoPath>\\hooks\\project-readme.mjs\" --workspace-root \"<WorkspaceRoot>\""}
+     ```
+   - 掃描既有 `SessionStart` 項目，若已有指令指向同一支 `hooks/project-readme.mjs` 就跳過，不重複新增；其他既有 hook（例如 Orca 的）保留不動。
+2. **opencode（plugin 薄殼）**：
+   - 冪等建立 `~/.config/opencode/plugins/rb-project-readme.js`，內容只有匯入 `<RedbeanFlowRepoPath>/hooks/opencode-plugin.mjs`（以 `file:///` 絕對路徑）並匯出 `createProjectReadmePlugin({ workspaceRoot: "<WorkspaceRoot>" })` 的回傳結果：
+     ```js
+     import { createProjectReadmePlugin } from "file:///<RedbeanFlowRepoPath>/hooks/opencode-plugin.mjs";
+     export default createProjectReadmePlugin({ workspaceRoot: "<WorkspaceRoot>" });
+     ```
+   - 目的目錄不存在時先建立；檔案內容相同就跳過。
+3. **掛點自我檢查**：
+   - 檢查 `~/.config/opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` 是否仍含 `experimental.chat.system.transform`。
+   - 找不到時提醒使用者「opencode 升版後掛點可能改名，plugin 目前不會注入」，但不中斷流程。
+4. **完成清單**：向使用者列出 Claude Code 與 opencode 兩邊的安裝結果（已安裝／已存在／提醒）。
+
+- **完成條件（Completion Criterion）**：`~/.claude/settings.json` 的 `hooks.SessionStart` 已含指向 `hooks/project-readme.mjs` 的項目（或已回報無法寫入），`~/.config/opencode/plugins/rb-project-readme.js` 已建立且指向正確腳本，且已輸出兩邊安裝結果。
+
+---
+
+## Step 5：冪等更新全域 `AGENTS.md` / `CLAUDE.md`
 
 檢查全域設定檔（例如 `~/.config/opencode/AGENTS.md` 與選配的 `~/.claude/CLAUDE.md`）是否已包含「個人工作區與專案規範引導」區塊，內容需涵蓋：
 - 透過 `git worktree list` 第一行判斷 `<ProjectName>`。
-- 個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc` 不存在時，執行 `rb-project-init` 建立（不再用複製範本的方式），建立後先讀取其 `README.md`。
+- 個人工作區 `<WorkspaceRoot>/<ProjectName>_Doc` 不存在時，執行 `rb-project-init` 建立（不再用複製範本的方式）；專案 README 由 redbean-flow 的 hook／plugin 自動載入，context 裡沒有它時才手動讀，並提醒使用者執行 `rb-root-init` 檢查安裝。
 - 全域設定在 `<WorkspaceRoot>/_Global_Doc/rb-flow.yml`。
 - 不在 Git 專案內的工作，使用 `<WorkspaceRoot>/_Global_Doc` 作為工作區。
 

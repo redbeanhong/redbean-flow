@@ -46,9 +46,11 @@
    ```
 2. **執行全域工作站初始化（首次設定電腦時執行一次）**：
    在 AI Agent 對話中載入或指向 `skills/rb-root-init/SKILL.md`（或對 AI 說「執行 `rb-root-init`」），依引導完成個人工作區 `<WorkspaceRoot>` 與跨 Agent 全域技能目錄連結（Junction / Symlink）設定。
-3. **將任意專案接入工作流**：
+3. **自動載入專案 README（由 `rb-root-init` 安裝）**：
+   `rb-root-init` 會安裝 Claude Code 的 `SessionStart` hook 與 opencode plugin，讓每個新 Session 自動把 `<WorkspaceRoot>/<ProjectName>_Doc/README.md` 注入 context；若 context 裡沒有它，才需要手動讀取，並可執行 `rb-root-init` 檢查安裝。
+4. **將任意專案接入工作流**：
    切換至目標程式碼專案目錄，對 AI 說「執行 `rb-project-init`」，即可自動選擇 **模式 A（團隊共享）** 或 **模式 B（本地隱身）** 完成初始化。
-4. **執行本專案結構與技能契約自動化測試**：
+5. **執行本專案結構與技能契約自動化測試**：
    ```powershell
    powershell -NoProfile -File ./tests/validate-skills.ps1
    ```
