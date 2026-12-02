@@ -160,7 +160,7 @@ v2 把設定從 README 移到 `rb-flow.yml`、範本拆成 `_Global_Doc` 與 `_P
 
 | 技能名稱 | 階段定位 | 核心職責與安全護欄 |
 | :--- | :--- | :--- |
-| **`rb-root-init`** | 0. 全域工作站初始化 | 設定 `<WorkspaceRoot>` 與四大角色模型配置；冪等建立 `_Global_Doc`（含 `rb-flow.yml` 與口令 SOP）；建立跨 Agent 全域技能目錄連結（Junction / Symlink）。 |
+| **`rb-root-init`** | 0. 全域工作站初始化 | 設定 `<WorkspaceRoot>` 與四大角色模型配置；冪等建立 `_Global_Doc`（含 `rb-flow.yml` 與口令對照表）；建立跨 Agent 全域技能目錄連結（Junction / Symlink）。 |
 | **`rb-project-init`** | 0. 單一專案初始化 | 以 `git worktree list` 第一行偵測 `<ProjectName>`；從 `_Project_Doc` 建骨架、只把差異寫進專案 `rb-flow.yml`、只建立沒被覆蓋的四大支柱；偵測 v1 舊工作區時進入遷移流程；支援 **模式 A（團隊共享）** 與 **模式 B（`.git/info/exclude` 本地隱身）**。 |
 | **`rb-draft`** | 1. 需求草稿 | 產出含「⚡ 30 秒心智圖」與 Mermaid 流程圖的草稿；設硬性確認關卡（Draft Approval Gate）。 |
 | **`rb-grill`** | 2. 邊界拷問 | 批次多輪出題，題號前放置狀態燈號（`❓`、`✅`、`🔄`、`⏭️`）與程式碼查證後的 AI 推薦方案；支援核心假設錯誤時退回草稿。 |
