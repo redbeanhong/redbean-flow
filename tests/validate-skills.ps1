@@ -338,7 +338,17 @@ if ($null -ne $mergeContent) {
 $cleanupContent = Test-SkillYamlAndCompletion -RelativePath "skills/rb-cleanup/SKILL.md"
 if ($null -ne $cleanupContent) {
     Assert-True ($cleanupContent -match 'status --porcelain' -and $cleanupContent -match 'branch --merged' -and $cleanupContent -match '<BaseBranch>') "skills/rb-cleanup/SKILL.md enforces hard safety checks (no uncommitted changes and <TaskBranch> merged into <BaseBranch>)"
-    Assert-True ($cleanupContent -match 'Set-Location\s+"<MainRepoPath>"' -and $cleanupContent -match 'orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch') "skills/rb-cleanup/SKILL.md enforces Set-Location `"<MainRepoPath>`" before orca worktree rm --delete-branch"
+    Assert-True ($cleanupContent -match 'orca terminal create --worktree "path:<MainRepoPath>"' -and $cleanupContent -match 'remove-worktree\.ps1') "skills/rb-cleanup/SKILL.md delegates removal to a main-repo terminal running remove-worktree.ps1"
+    Assert-True ($cleanupContent -notmatch 'Set-Location\s+"<MainRepoPath>"') "skills/rb-cleanup/SKILL.md no longer relies on Set-Location before orca worktree rm"
+}
+
+$removeScriptPath = Join-Path $repoRoot "skills/rb-cleanup/remove-worktree.ps1"
+Assert-True (Test-Path $removeScriptPath) "skills/rb-cleanup/remove-worktree.ps1 exists"
+if (Test-Path $removeScriptPath) {
+    $removeScript = [IO.File]::ReadAllText($removeScriptPath, [Text.Encoding]::UTF8)
+    Assert-True ($removeScript -match 'orca worktree rm --worktree "path:\$Path" --delete-branch' -and $removeScript -match 'worktree_removal_in_progress') "remove-worktree.ps1 runs orca worktree rm --delete-branch and keeps waiting on worktree_removal_in_progress"
+    $scriptBytes = [IO.File]::ReadAllBytes($removeScriptPath)
+    Assert-True ($scriptBytes.Length -ge 3 -and $scriptBytes[0] -eq 0xEF -and $scriptBytes[1] -eq 0xBB -and $scriptBytes[2] -eq 0xBF) "remove-worktree.ps1 is UTF-8 with BOM (Windows PowerShell 5.1 reads Chinese literals correctly)"
 }
 
 # Validate all 12 skills exist and are listed in doc/arch/README.md

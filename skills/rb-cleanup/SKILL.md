@@ -1,6 +1,6 @@
 ---
 name: rb-cleanup
-description: 當使用者在主分支檢查並自行 git push 完畢後，下達口令「收掉工作區 / 任務結束」時使用（階段 6）。負責執行兩項硬性安全防呆檢查（目標 Worktree 無未 commit 修改、且 <TaskBranch> 所有變更皆已合併進本地 <BaseBranch>），並在本地 <BaseBranch> 尚未 push 時給予不阻擋的貼心提醒；接著強制先執行 Set-Location "<MainRepoPath>" 切換目錄以避開 Windows 資料夾佔用鎖定，最後執行 orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch 安全移除工作區與任務分支。
+description: 當使用者在主分支檢查並自行 git push 完畢後，下達口令「收掉工作區 / 任務結束」時使用（階段 6）。負責執行兩項硬性安全防呆檢查（目標 Worktree 無未 commit 修改、且 <TaskBranch> 所有變更皆已合併進本地 <BaseBranch>），並在本地 <BaseBranch> 尚未 push 時給予不阻擋的貼心提醒；接著以 orca terminal create 在主 Repo 開「收掉工作區」終端機分頁，由同目錄 remove-worktree.ps1 執行 orca worktree rm --delete-branch 並顯示進度，避開 Orca 禁止從目標 Worktree 自己的 session 刪除自己的保護。
 ---
 
 <!-- rb-config:start -->
@@ -22,7 +22,7 @@ description: 當使用者在主分支檢查並自行 git push 完畢後，下達
 
 # `rb-cleanup`：安全防呆檢查與收掉工作區技能（階段 6）
 
-本技能為 `redbean-flow` 開發生命週期的最後一站（階段 6）。在刪除任何 Orca Worktree 與任務分支前，強制執行未提交變更與已合併狀態的雙重防呆檢查，並針對 Windows 檔案系統特性強制先切換工作目錄回主 Repo，徹底解決 Windows 資料夾鎖定導致刪除失敗的問題。
+本技能為 `redbean-flow` 開發生命週期的最後一站（階段 6）。在刪除任何 Orca Worktree 與任務分支前，強制執行未提交變更與已合併狀態的雙重防呆檢查，再把刪除交給主 Repo 的終端機分頁執行。
 
 ---
 
@@ -54,21 +54,19 @@ description: 當使用者在主分支檢查並自行 git push 完畢後，下達
 
 ---
 
-## Step 2：避開 Windows 資料夾鎖定並刪除 Worktree 與分支
+## Step 2：在主 Repo 終端機分頁刪除 Worktree 與分支
 
-通過 Step 1 兩項硬性防呆檢查後，依序執行目錄切換與移除指令：
+**為什麼不能直接執行 `orca worktree rm`**：`orca worktree rm` 會先關掉目標 Worktree 底下所有 terminal 與 agent session 再刪資料夾。Orca 1.4.287 起，發出指令的 terminal／session 若屬於目標 Worktree 就直接拒絕（`caller_terminal_in_target_workspace`／`caller_session_in_target_workspace`，Nothing was removed）。判斷依據是 Orca 注入的環境變數，不是目前目錄，`Set-Location` 與 `--force` 都無效。因此刪除一律交給主 Repo 的終端機分頁執行；本技能從主 Repo session 被喊時也用同一做法。
 
-1. **強制先切換當前工作目錄回 `<MainRepoPath>`（防止 Windows Directory Lock）**：
-   - 在 Windows 環境下，若 PowerShell / 終端機的當前工作目錄（Current Working Directory）仍停留在 `<TargetWorktreePath>` 內，Windows 作業系統會鎖定該資料夾控制代碼，導致 `orca worktree rm` 或 `git worktree remove` 拋出 `Permission denied / Directory in use` 並殘留半毀目錄。
-   - 因此，**必須在同一個 Shell 執行緒中，先執行 `Set-Location "<MainRepoPath>"` 離開目標 Worktree**，緊接著執行 `orca worktree rm`：
-     ```powershell
-     Set-Location "<MainRepoPath>"
-     orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch
-     ```
-2. **確認移除結果**：
-   - 上述 `orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch` 會一併完成三件事：
-     1. 安全移除 `<TargetWorktreePath>` 實體資料夾與 Git worktree 註冊紀錄。
-     2. 刪除已合併的本地任務分支 `<TaskBranch>`。
-     3. 自動關閉附屬於該 Worktree 的所有 Orca Agent Sessions。
+1. **先在對話輸出說明**（執行指令後，若本 session 屬於目標 Worktree 會被 Orca 關掉，之後的訊息送不出去）：
+   「安全檢查已通過。接下來會在主 Repo 開『收掉工作區』分頁執行刪除，本對話可能隨即被關閉，請到該分頁看結果（✅ 完成／❌ 失敗／⚠️ 逾時）。」
+2. **開分頁執行刪除**：`<SkillDir>` 為本 `SKILL.md` 所在資料夾的絕對路徑。
+   ```powershell
+   orca terminal create --worktree "path:<MainRepoPath>" --title "收掉工作區" --focus --shell powershell.exe --json --command 'powershell -NoProfile -ExecutionPolicy Bypass -File "<SkillDir>\remove-worktree.ps1" -Path "<TargetWorktreePath>" -Branch "<TaskBranch>" -RepoPath "<MainRepoPath>"'
+   ```
+   `remove-worktree.ps1` 依序：印出要刪的路徑與分支 → `orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch` → 每 5 秒檢查資料夾與分支是否消失（最多 15 分鐘）→ 印出 ✅／❌／⚠️。
+   - `orca worktree rm` 只等 180 秒，node_modules 多時會回 `worktree_removal_in_progress`（Stopped waiting…），但 Orca 仍在背景刪除；腳本會繼續等，不視為失敗。
+   - 其他錯誤碼腳本直接印 ❌ 結束，不會空等。
+3. **回報**：`orca terminal create` 回傳 `ok: false` 時，回報錯誤並停止。成功時若本 session 仍存活（從主 Repo 被喊），可用 `orca terminal read --terminal <handle>` 讀分頁結果後回報。
 
-- **完成條件（Completion Criterion）**：已先執行 `Set-Location "<MainRepoPath>"` 避開 Windows 資料夾鎖定，並成功執行 `orca worktree rm --worktree "path:<TargetWorktreePath>" --delete-branch` 移除目標 Worktree 與任務分支（`git -C "<MainRepoPath>" worktree list` 已不再包含 `<TargetWorktreePath>`）。
+- **完成條件（Completion Criterion）**：已在對話輸出說明，並以 `orca terminal create` 在 `<MainRepoPath>` 開出「收掉工作區」分頁執行 `remove-worktree.ps1`（回傳 `ok: true`）；分頁最終顯示 ✅ 代表 `<TargetWorktreePath>` 與 `<TaskBranch>` 都已刪除。
