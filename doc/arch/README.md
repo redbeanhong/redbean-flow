@@ -36,7 +36,7 @@ redbean-flow/
 │           └── 0003-專案規則以注入取代文字指示.md  # ADR：專案 README 由 hook／plugin 注入 context
 ├── hooks/                                 # 專案 README 自動注入腳本 (由 rb-root-init 安裝，僅用 Node 內建模組)
 │   ├── project-readme.mjs                 # CLI + 可 import：依 git worktree list 第一行讀 <ProjectName>_Doc/README.md 產出注入文字 (Claude Code SessionStart hook)
-│   └── opencode-plugin.mjs                # opencode plugin 工廠：experimental.chat.system.transform 注入，mtime 變更才重讀
+│   └── opencode-plugin.mjs                # opencode plugin 工廠：同時支援 v2（setup + session.hook）與 v1（experimental.chat.system.transform），mtime 變更才重讀
 ├── specs/                                 # 本 repo 自身的正式實作規格 (YYYY-MM-DD-<摘要>-a.md)；目標專案位置由 rb-flow.yml 的 spec_dir 決定
 ├── templates/                             # 供 rb-root-init / rb-project-init 複製的標準範本庫 (嚴禁硬編碼個人路徑)
 │   ├── _Global_Doc/                       # rb-root-init 建立 <WorkspaceRoot>/_Global_Doc 的範本 (全域設定 + 非 Git 工作區)
@@ -104,7 +104,7 @@ redbean-flow/
   - **只寫差異**：`rb-project-init` 先問「全部跟全域，還是逐項設定」，只把和全域不同的值寫進專案 `rb-flow.yml`（`vcs_mode` 一律寫入）；`iron_rules`／`spec_dir` 被覆蓋時不建對應支柱，改檢查目標存在。
   - **v1 → v2 遷移**：偵測到 README 含角色表卻無 `rb-flow.yml` 的舊工作區時，讀舊值、只寫差異（註解 `# v1 遷移`），展示 Diff 取得同意後才改寫 README。
   - **藍圖支柱依開關建立**：`arch_maintain: true` 時建立 `<ArchDir>README.md` 與 `<ArchDir>adr/.gitkeep`；`false` 時不建任何藍圖檔，並把 `AGENTS.md` 的藍圖項改寫為「本專案未由 redbean-flow 維護藍圖」。
-  - **專案 README 自動載入（決策見 `doc/arch/adr/0003-專案規則以注入取代文字指示.md`）**：`rb-root-init` 冪等安裝 Claude Code `SessionStart` hook（`node hooks/project-readme.mjs --workspace-root <WorkspaceRoot>`）與 opencode 薄殼 plugin `~/.config/opencode/plugins/rb-project-readme.js`，並檢查 opencode 掛點 `experimental.chat.system.transform` 是否仍存在；全域引導區塊與 `rb-draft` 改為「context 已有 README 就不重讀，沒有才手動讀」。
+  - **專案 README 自動載入（決策見 `doc/arch/adr/0003-專案規則以注入取代文字指示.md`）**：`rb-root-init` 冪等安裝 Claude Code `SessionStart` hook（`node hooks/project-readme.mjs --workspace-root <WorkspaceRoot>`）與 opencode 薄殼 plugin `~/.config/opencode/plugins/rb-project-readme.js`，並檢查 opencode plugin 是否能載入（v2 查 `plugin.list` 狀態，v1 查掛點 `experimental.chat.system.transform`）；全域引導區塊與 `rb-draft` 改為「context 已有 README 就不重讀，沒有才手動讀」。
   - **雙模式版控支援**：模式 A 納入 Git 版控；模式 B 依實際 `<SpecDir>`、`<ArchDir>`（僅開關為 true 時）等值寫入 `.git/info/exclude` 達成跨 Worktree 本地隱身。
 
 ### 4. 全流程 12 支核心開發技能（`skills/rb-*/`）
