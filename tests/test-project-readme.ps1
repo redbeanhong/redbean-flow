@@ -143,20 +143,40 @@ try {
     $pluginJs = @"
 import fs from 'node:fs';
 import { createProjectReadmePlugin } from '$pluginUrl';
-const plugin = createProjectReadmePlugin({ workspaceRoot: process.env.RB_WS });
-const hooks = await plugin({ directory: process.env.RB_DIR });
-const out1 = { system: [] };
-await hooks['experimental.chat.system.transform']({}, out1);
+const make = () => createProjectReadmePlugin({ workspaceRoot: process.env.RB_WS });
+async function loadV2(directory) {
+  const hooks = {};
+  await make().setup({ location: { directory }, session: { hook: async (name, cb) => { hooks[name] = cb; } } });
+  return hooks;
+}
+async function run(hook, ...before) {
+  const out = { system: [] };
+  await hook(...before, out);
+  return out.system;
+}
+const v1Hook = 'experimental.chat.system.transform';
+const plugin = make();
+const v2 = await loadV2(process.env.RB_DIR);
+const v1 = await plugin.server({ directory: process.env.RB_DIR });
+const first = await run(v2.context);
+const v1First = await run(v1[v1Hook], {});
 fs.appendFileSync(process.env.RB_README, '\nPLUGIN_EXTRA_MARKER\n');
 const future = new Date(Date.now() + 5000);
 fs.utimesSync(process.env.RB_README, future, future);
-const out2 = { system: [] };
-await hooks['experimental.chat.system.transform']({}, out2);
-const plugin2 = createProjectReadmePlugin({ workspaceRoot: process.env.RB_WS });
-const hooks2 = await plugin2({ directory: process.env.RB_PLAIN });
-const out3 = { system: [] };
-await hooks2['experimental.chat.system.transform']({}, out3);
-process.stdout.write(JSON.stringify({ first: out1.system, second: out2.system, notGit: out3.system }));
+const second = await run(v2.context);
+const v1Second = await run(v1[v1Hook], {});
+const v2Plain = await loadV2(process.env.RB_PLAIN);
+const v1Plain = await plugin.server({ directory: process.env.RB_PLAIN });
+process.stdout.write(JSON.stringify({
+  id: plugin.id,
+  hooks: Object.keys(v2).sort().join(','),
+  partTypes: first.map((p) => p.type).join(','),
+  first: first.map((p) => p.text),
+  second: second.map((p) => p.text),
+  notGit: await run(v2Plain.context),
+  v1First, v1Second,
+  v1NotGit: await run(v1Plain[v1Hook], {}),
+}));
 "@
 
     $env:RB_WS = $ws
@@ -178,6 +198,14 @@ process.stdout.write(JSON.stringify({ first: out1.system, second: out2.system, n
     Assert-True (-not (Contains-CI $firstText "PLUGIN_EXTRA_MARKER")) "Plugin first push excludes later marker"
     Assert-True (Contains-CI $secondText "PLUGIN_EXTRA_MARKER") "Plugin re-reads README after mtime change"
     Assert-True ($notGitCount -eq 0) "Plugin pushes nothing when directory is not a git repo"
+    Assert-True (-not [string]::IsNullOrWhiteSpace($data.id)) "Plugin default export has an id (required by opencode v2)"
+    Assert-True ($data.hooks -eq "compaction,context,generate") "Plugin v2 registers context, compaction and generate hooks"
+    Assert-True ($data.partTypes -eq "text") "Plugin v2 pushes a single text system part"
+    $v1FirstText = (@($data.v1First) -join "`n")
+    $v1SecondText = (@($data.v1Second) -join "`n")
+    Assert-True (Contains-CI $v1FirstText "LINE_201_MARKER") "Plugin v1 hook pushes README content when present"
+    Assert-True (Contains-CI $v1SecondText "PLUGIN_EXTRA_MARKER") "Plugin v1 hook re-reads README after mtime change"
+    Assert-True (@($data.v1NotGit | Where-Object { $_ }).Count -eq 0) "Plugin v1 hook pushes nothing when directory is not a git repo"
 } finally {
     if (Test-Path -LiteralPath $tmp) {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

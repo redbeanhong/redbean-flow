@@ -123,8 +123,10 @@ description: 當開發者在新電腦或新工作站首次設定 redbean-flow，
    - 目的目錄不存在時先建立；檔案內容相同就跳過。
    - **路徑一律寫正斜線**（例：`D:/Workspace`）：上面兩處的 `<RedbeanFlowRepoPath>`、`<WorkspaceRoot>` 都在 JSON／JS 字串裡，寫反斜線會被當成跳脫字元吃掉（`D:\Workspace` 會變成 `D:Workspace`）。
 3. **掛點自我檢查**：
-   - 檢查 `~/.config/opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` 是否仍含 `experimental.chat.system.transform`。
-   - 找不到時提醒使用者「opencode 升版後掛點可能改名，plugin 目前不會注入」，但不中斷流程。
+   - 先看 `opencode --version` 的主版號（同一支 plugin 同時支援 v1 與 v2）。
+   - **v2**：執行 `opencode api plugin.list --param "location[directory]=<RedbeanFlowRepoPath>"`，確認 `redbean-flow.project-readme` 的 `state.status` 為 `active`。
+   - **v1**：檢查 `~/.config/opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` 是否仍含 `experimental.chat.system.transform`。
+   - 檢查不通過時提醒使用者「opencode 升版後 plugin 介面可能改變，目前不會注入」，但不中斷流程。
 4. **完成清單**：向使用者列出 Claude Code 與 opencode 兩邊的安裝結果（已安裝／已存在／提醒）。
 
 - **完成條件（Completion Criterion）**：`~/.claude/settings.json` 的 `hooks.SessionStart` 已含指向 `hooks/project-readme.mjs` 的項目（或已回報無法寫入），`~/.config/opencode/plugins/rb-project-readme.js` 已建立且指向正確腳本，且已輸出兩邊安裝結果。
