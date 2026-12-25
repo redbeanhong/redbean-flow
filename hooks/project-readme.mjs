@@ -70,7 +70,7 @@ function readWorkspaceRootArg(argv) {
 function readCwdFromStdin() {
   try {
     if (process.stdin.isTTY) return null;
-    const raw = readFileSync(0, 'utf8');
+    const raw = readFileSync(0, 'utf8').replace(/^\uFEFF/, ''); // PowerShell 5.1 管線可能在開頭送出 BOM
     if (!raw || !raw.trim()) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed.cwd === 'string' && parsed.cwd.length > 0) {
